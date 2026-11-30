@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="#{health.title}">Salute</title>
+</head>
+<body>
+<div layout:fragment="breadcrumbs">
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath=null, parentText=null, current=#{health.title})}"></nav>
+</div>
+
+<div layout:fragment="content" class="flex flex-col gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <h1 class="m-0" th:text="#{health.title}">Salute</h1>
+            <p class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{health.intro}">Dati importati da Apple Health.</p>
+        </div>
+        <a th:replace="~{fragments/core/button :: neutralLink(href=@{/body}, text=#{body.link}, extraClass=null, size=null)}">Corpo nel tempo</a>
+    </div>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{health.import.title}, body=~{::#health-import}, href=null, linkText=null)}">
+        <div id="health-import" class="flex flex-col gap-3">
+            <p class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{health.import.hint}">Esporta da Health Auto Export.</p>
+            <form th:action="@{/health/import}" method="post" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3">
+                <div class="min-w-48 flex-1">
+                    <label for="health-file" class="mt-0" th:text="#{health.import.file}">File JSON</label>
+                    <input type="file" id="health-file" name="file" accept=".json,application/json" required>
+                </div>
+                <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{health.import.button}, extraClass=null, size=null)}">Importa</button>
+            </form>
+            <p th:if="${result}" th:text="${result}" role="status" class="m-0 text-success dark:text-success-dark">Importati.</p>
+            <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
+        </div>
+    </th:block>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{health.load.title}, body=~{::#health-load}, href=null, linkText=null)}">
+        <div id="health-load" class="flex flex-col gap-1">
+            <p class="m-0" th:text="${loadText}">Carico stabile.</p>
+            <p th:if="${loadNote}" class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="${loadNote}">2 allenamenti senza sforzo.</p>
+            <p class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{health.load.note}">Stima.</p>
+        </div>
+    </th:block>
+
+    <div id="health-listing"><div th:replace="~{fragments/app/health-listing :: listing}"></div></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,251 @@
+package org.dual.resurrection.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.util.Properties;
+import org.dual.resurrection.food.domain.Food;
+import org.dual.resurrection.food.domain.FoodDraft;
+import org.dual.resurrection.food.domain.FoodSource;
+import org.dual.resurrection.food.domain.FoodUnit;
+import org.dual.resurrection.food.domain.Nutrients;
+import org.dual.resurrection.food.port.in.IFoods;
+import org.dual.resurrection.meal.domain.Meal;
+import org.dual.resurrection.meal.port.in.IMeals;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Le pagine rendono col layout del core: navigazione con le voci dell'app (con la barra in basso su mobile, quindi senza il drawer laterale), selettore tema, breadcrumbs, fragment htmx. */
+@SpringBootTest
+@AutoConfigureMockMvc
+class PagesRenderingTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private IFoods foods;
+
+    @Autowired
+    private IMeals meals;
+
+    @Test
+    void homeIsTheTodayPageWithTheAppNavigation() throws Exception {
+        String body = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(body).contains("href=\"/meals\"", "href=\"/foods\"", "data-theme-value=\"dark\"", "id=\"today-day\"", "Registra", "Riepilogo");
+        // di partenza la scheda operativa: inserimento e pasti, senza le tessere dei totali
+        assertThat(body).contains("Cosa hai mangiato?", "0 kcal").doesNotContain("Proteine");
+    }
+
+    @Test
+    void theSummaryTabHoldsTheTotalsAndNotTheEntryForm() throws Exception {
+        String body = mockMvc.perform(get("/").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(body).contains("id=\"today-day\"", "Calorie", "Proteine").doesNotContain("Cosa hai mangiato?");
+    }
+
+    /** La Home e' mobile-first: il riquadro «Da controllare» del core resta, in fondo alla pagina Oggi. */
+    @Test
+    void homeShowsTheNeedsALookCard() throws Exception {
+        String body = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(body).contains("Da controllare", "Niente da guardare", "href=\"/system/events\"");
+    }
+
+    /** hexa-module-pwa: ogni pagina dichiara il manifest (col nome dell'app) e registra il service worker; il worker non e' in cache. */
+    @Test
+    void theAppIsInstallable() throws Exception {
+        String body = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("rel=\"manifest\" href=\"/manifest.webmanifest\"", "data-sw=\"/sw.js\"");
+
+        assertThat(mockMvc.perform(get("/manifest.webmanifest")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("\"name\":\"Resurrection\"");
+        assertThat(mockMvc.perform(get("/sw.js")).andExpect(status().isOk()).andReturn().getResponse().getHeader("Cache-Control")).contains("no-cache");
+    }
+
+    /** Con la barra in basso dichiarata dall'host, sotto md compaiono le voci Oggi, Pasti e Chat. */
+    @Test
+    void theBottomBarOffersTheTrackerEntries() throws Exception {
+        String body = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(body).contains("aria-label=\"Navigazione principale\"", "href=\"/meals\"", "href=\"/foods\"", "href=\"/deep-chat\"");
+    }
+
+    /** Il blocco con PIN e' del core: senza PIN l'app e' libera e la pagina PIN sta nel menu Gestione. */
+    @Test
+    void theSecurityPageIsInTheManageMenuAndTheAppIsFreeWithoutAPin() throws Exception {
+        String page = mockMvc.perform(get("/security")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(page).contains("PIN", "action=\"/security/pin\"").doesNotContain("id=\"lock-idle\"");
+        assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString()).contains("href=\"/security\"");
+    }
+
+    @Test
+    @Transactional
+    void loggingAFoodThroughHtmxUpdatesTheDay() throws Exception {
+        Food pasta = foods.save(new FoodDraft(null, "Pasta di semola", FoodUnit.G, new Nutrients(new BigDecimal("350"), new BigDecimal("12"),
+                new BigDecimal("72"), new BigDecimal("1.5"), new BigDecimal("0.3")), FoodSource.MANUAL, null));
+
+        String fragment = mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", String.valueOf(pasta.getId())).param("quantity", "80,5"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // 80,5 g x 350 kcal / 100 = 281,75 -> 282
+        assertThat(fragment).contains("id=\"today-day\"", "Pasta di semola", "282").containsPattern("\\d{2}:\\d{2} · 80\\.5 g").doesNotContain("<html");
+
+        // anche dalla scheda Registra la riga si vede e si elimina subito, senza le tessere dei totali
+        String logTab = mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", String.valueOf(pasta.getId())).param("quantity", "10").param("tab", "registra"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(logTab).contains("Pasta di semola", "Elimina", "tab=registra").doesNotContain("Proteine");
+    }
+
+    @Test
+    @Transactional
+    void loggingAPortionMultipliesItsAmountByTheCount() throws Exception {
+        Food pane = foods.save(new FoodDraft(null, "Pane", FoodUnit.G, new Nutrients(new BigDecimal("250"), BigDecimal.TEN, new BigDecimal("50"),
+                BigDecimal.ONE, BigDecimal.ONE), FoodSource.MANUAL, null));
+        var fetta = foods.savePortion(null, pane.getId(), "1 fetta", new BigDecimal("30"));
+
+        // 2 fette = 60 g = 150 kcal; senza numero, una porzione
+        String two = mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", "p" + fetta.getId()).param("quantity", "2"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(two).contains("Pane").containsPattern("\\d{2}:\\d{2} · 60 g · 150 kcal");
+        String one = mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", "p" + fetta.getId()).param("quantity", ""))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(one).containsPattern("\\d{2}:\\d{2} · 30 g · 75 kcal");
+    }
+
+    @Test
+    @Transactional
+    void aFoodNotLoggableByWeightIsHiddenButItsPortionsStay() throws Exception {
+        Food pane = foods.save(new FoodDraft(null, "Pane casereccio", FoodUnit.G, new Nutrients(new BigDecimal("250"), BigDecimal.TEN, new BigDecimal("50"),
+                BigDecimal.ONE, BigDecimal.ONE), FoodSource.MANUAL, null, false));
+        foods.savePortion(null, pane.getId(), "1 fetta", new BigDecimal("30"));
+
+        String page = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(page).contains("Pane casereccio — 1 fetta").doesNotContain("Pane casereccio (g)");
+    }
+
+    @Test
+    @Transactional
+    void aMealCanBeLoggedFromTheDropdown() throws Exception {
+        Food pasta = foods.save(new FoodDraft(null, "Pasta", FoodUnit.G, new Nutrients(new BigDecimal("350"), BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE,
+                BigDecimal.ONE), FoodSource.MANUAL, null));
+        var meal = meals.create("Pranzo tipo");
+        meals.addItem(meal.getId(), pasta.getId(), new BigDecimal("80"));
+
+        assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString()).contains("name=\"mealId\"", "Pranzo tipo");
+        String fragment = mockMvc.perform(post("/intake/meal").header("HX-Request", "true").param("mealId", String.valueOf(meal.getId())).param("multiplier", ""))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(fragment).contains("Pasta", "280");
+
+        // dopo l'uso il pasto diventa una scorciatoia a un tocco
+        assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString())
+                .contains("hx-post=\"/intake/meal?mealId=" + meal.getId());
+    }
+
+    @Test
+    @Transactional
+    void anInvalidQuantityShowsAnInlineError() throws Exception {
+        String fragment = mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", "1").param("quantity", "abc"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(fragment).contains("maggiore di zero");
+    }
+
+    @Test
+    @Transactional
+    void aMealShortcutLogsOneRowPerFood() throws Exception {
+        Food pasta = foods.save(new FoodDraft(null, "Pasta", FoodUnit.G, new Nutrients(new BigDecimal("350"), BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE,
+                BigDecimal.ONE), FoodSource.MANUAL, null));
+        Food olio = foods.save(new FoodDraft(null, "Olio", FoodUnit.ML, new Nutrients(new BigDecimal("900"), BigDecimal.ZERO, BigDecimal.ZERO,
+                new BigDecimal("100"), new BigDecimal("14")), FoodSource.MANUAL, null));
+        Meal meal = meals.create("Pasto A");
+        meals.addItem(meal.getId(), pasta.getId(), new BigDecimal("80"));
+        meals.addItem(meal.getId(), olio.getId(), new BigDecimal("10"));
+
+        assertThat(mockMvc.perform(get("/meals")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).contains("Pasto A", "2 cibi");
+        assertThat(mockMvc.perform(get("/meals/" + meal.getId())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("aria-label=\"Percorso\"", "Pasta", "Olio");
+
+        String fragment = mockMvc.perform(post("/intake/meal").header("HX-Request", "true").param("mealId", String.valueOf(meal.getId())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // 80 g di pasta = 280 kcal, 10 ml di olio = 90 kcal: totale 370 in due righe che nominano il pasto
+        assertThat(fragment).contains("Pasta", "Olio", "Pasto A", "370", "2 registrazioni");
+    }
+
+    @Test
+    void theFoodsCrudPageRenders() throws Exception {
+        assertThat(mockMvc.perform(get("/crud/food-catalog")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).contains("Cibi", "Porzioni");
+    }
+
+    @Test
+    @Transactional
+    void theFoodsPagesRenderWithTheUploadFormAndRejectANonImage() throws Exception {
+        Food mela = foods.save(new FoodDraft(null, "Mela", FoodUnit.G, new Nutrients(new BigDecimal("52"), new BigDecimal("0.3"), new BigDecimal("14"),
+                new BigDecimal("0.2"), BigDecimal.ZERO, new BigDecimal("2.4")), FoodSource.MANUAL, null));
+
+        assertThat(mockMvc.perform(get("/foods/" + mela.getId())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("enctype=\"multipart/form-data\"", "/foods/" + mela.getId() + "/photo", "52 kcal");
+        assertThat(mockMvc.perform(get("/foods")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("Mela", "/foods/" + mela.getId());
+        assertThat(mockMvc.perform(get("/foods").param("q", "zzzz").param("sort", "kcalDesc")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString()).doesNotContain("/foods/" + mela.getId());
+        String refused = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/foods/" + mela.getId() + "/photo")
+                        .file(new org.springframework.mock.web.MockMultipartFile("images", "nota.txt", "text/plain", "ciao".getBytes())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(refused).contains("Formato non supportato");
+        assertThat(foods.find(mela.getId()).orElseThrow().getPhotoFilename()).isNull();
+    }
+
+    /** Una chiave aggiunta a un bundle e dimenticata nell'altro. */
+    @Test
+    void messageBundlesHaveMatchingKeys() throws IOException {
+        assertThat(load("/messages.properties").keySet()).containsExactlyInAnyOrderElementsOf(load("/messages_en.properties").keySet());
+    }
+
+    /** Una chiave dell'app ridefinita da una libreria (o viceversa): il bundle che vince dipende dall'ordine, il testo cambia in silenzio. */
+    @Test
+    void appBundleKeysAreDisjointFromTheLibraryBundles() throws IOException {
+        Properties app = load("/messages.properties");
+        assertThat(app.keySet()).doesNotContainAnyElementsOf(load("/messages-core.properties").keySet());
+        assertThat(app.keySet()).doesNotContainAnyElementsOf(load("/messages-ai.properties").keySet());
+    }
+
+    private static Properties load(String resource) throws IOException {
+        Properties properties = new Properties();
+        try (InputStream in = PagesRenderingTests.class.getResourceAsStream(resource)) {
+            properties.load(in);
+        }
+        return properties;
+    }
+
+    /** hexa-module-oauth2: a cancello spento (default) l'app e' aperta; la sezione nelle Impostazioni e la schermata di accesso si rendono. */
+    @Test
+    void theOauth2GateIsOffByDefaultAndItsPagesRender() throws Exception {
+        mockMvc.perform(get("/")).andExpect(status().isOk());
+        assertThat(mockMvc.perform(get("/settings").param("module", "oauth2")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("id=\"settings-oauth2\"", "Cancello di accesso", "Provider");
+        assertThat(mockMvc.perform(get("/oauth2/login")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("Nessun provider configurato");
+    }
+
+    /** hexa-module-theme: la sezione «Tema e colori» compare da sola e con la tavolozza di partenza le pagine non portano variabili di colore. */
+    @Test
+    void theThemeSettingsSectionRendersAndTheDefaultPaletteEmitsNothing() throws Exception {
+        assertThat(mockMvc.perform(get("/settings").param("module", "theme")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("Tavolozza");
+        assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString()).doesNotContain("--hexa-");
+    }
+}

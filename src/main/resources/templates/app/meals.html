@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="#{meals.title}">Pasti</title>
+</head>
+<body>
+<div layout:fragment="breadcrumbs">
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath=null, parentText=null, current=#{meals.title})}"></nav>
+</div>
+
+<div layout:fragment="content" class="flex flex-col gap-4">
+    <h1 class="m-0" th:text="#{meals.title}">Pasti</h1>
+    <p class="m-0 hidden text-ink-muted md:block dark:text-ink-muted-dark" th:text="#{meals.intro}">Un pasto è una scorciatoia.</p>
+
+    <form th:action="@{/meals}" method="post" class="flex flex-wrap items-end gap-3">
+        <div class="min-w-48 flex-1">
+            <label for="meal-name" class="mt-0" th:text="#{meals.create.label}">Nome</label>
+            <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#meal-name}, clearable=true, title=null)}">
+                <input type="text" id="meal-name" name="name" autocomplete="off" maxlength="120" required>
+            </th:block>
+        </div>
+        <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{meals.create.button}, extraClass=null, size=null)}">Crea pasto</button>
+    </form>
+    <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
+
+    <p th:if="${#lists.isEmpty(meals)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{meals.empty}">Nessun pasto.</p>
+    <ul th:unless="${#lists.isEmpty(meals)}" class="m-0 list-none p-0">
+        <li th:each="m : ${meals}" class="flex items-center justify-between gap-3 border-b border-line py-3 dark:border-line-dark">
+            <a th:href="@{/meals/{id}(id=${m.meal.id})}" th:text="${m.meal.name}" class="min-w-0 flex-1 truncate">Pasto</a>
+            <span class="text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{meals.row.summary(${m.items}, ${#numbers.formatDecimal(m.total.kcal, 1, 0)})}">3 cibi · 640 kcal</span>
+        </li>
+    </ul>
+</div>
+</body>
+</html>

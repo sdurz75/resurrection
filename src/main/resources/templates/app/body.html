@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="#{body.title}">Corpo</title>
+</head>
+<body>
+<div layout:fragment="breadcrumbs">
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath=null, parentText=null, current=#{body.title})}"></nav>
+</div>
+
+<div layout:fragment="content" class="flex flex-col gap-4">
+    <div>
+        <h1 class="m-0" th:text="#{body.title}">Corpo</h1>
+        <p class="m-0 hidden text-ink-muted md:block dark:text-ink-muted-dark" th:text="#{body.intro}">Peso, giro vita e cuore nel tempo.</p>
+    </div>
+    <!-- I chip sostituiscono il corpo con htmx e aggiornano l'indirizzo (hx-push-url si eredita). -->
+    <div id="body" hx-push-url="true">
+        <div th:replace="~{fragments/app/body :: panel}"></div>
+    </div>
+</div>
+</body>
+</html>

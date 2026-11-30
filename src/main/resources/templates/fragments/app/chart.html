@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/*
+  chart(id, spec, desc, list): un grafico interattivo (Chart.js dietro il Web Component <hexa-chart>, static/chart/). `spec` e' un ChartSpec (il JSON lo
+  scrive spec.json(): niente colori ne' geometria); `desc` e' la descrizione per gli screen reader; `list` (boolean) mostra sotto un elenco dei dati
+  (il testo dei tooltip), che e' anche l'alternativa se lo script non parte: false quando la pagina ha gia' una tabella.
+  I colori NON stanno nel JS: gli span nascosti qui sotto portano le classi dei token (chiaro e scuro) e il componente ne legge il colore calcolato (`line` come sfondo: `text-line` non e' una classe che Tailwind genera), quindi il
+  grafico segue la tavolozza e il tema (si ridisegna quando cambiano). Lo script del componente e' un modulo: si esegue una volta sola anche se il fragment
+  viene sostituito da htmx; la libreria Chart.js la carica lui al primo grafico.
+*/-->
+<div th:fragment="chart(id, spec, desc, list)" class="flex flex-col gap-2">
+    <hexa-chart th:id="${id}" th:data-base="@{/}" class="block">
+        <span hidden aria-hidden="true">
+            <i data-tone="brand" class="text-brand dark:text-brand-dark"></i>
+            <i data-tone="ink" class="text-ink dark:text-ink-dark"></i>
+            <i data-tone="muted" class="text-ink-muted dark:text-ink-muted-dark"></i>
+            <i data-tone="line" data-prop="background" class="bg-line dark:bg-line-dark"></i>
+        </span>
+        <div class="relative h-52 w-full">
+            <canvas role="img" th:aria-label="${desc}"></canvas>
+        </div>
+        <script type="application/json" th:utext="${spec.json()}"></script>
+    </hexa-chart>
+    <details th:if="${list}">
+        <summary class="cursor-pointer text-small" th:text="#{dashboard.table.show}">Mostra i dati</summary>
+        <ul class="mt-2 list-none p-0 text-small text-ink-muted dark:text-ink-muted-dark">
+            <li th:each="t : ${spec.tips}" th:text="${t}">12 ott: 3</li>
+        </ul>
+    </details>
+    <script type="module" th:src="@{/chart/hexa-chart.js}"></script>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,612 @@
+package org.dual.resurrection.assistant.adapter.in.ai;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import com.trenolab.hexa.ai.chat.domain.ChatAction;
+import com.trenolab.hexa.ai.chat.domain.ChatPart;
+import com.trenolab.hexa.ai.chat.domain.ChatTurnContext;
+import com.trenolab.hexa.ai.chat.domain.ChatTurnResult;
+import com.trenolab.hexa.ai.chat.domain.FileRef;
+import com.trenolab.hexa.ai.chat.port.in.IChatToolkit;
+import com.trenolab.hexa.core.events.port.in.ISystemEvents;
+import com.trenolab.hexa.core.kernel.i18n.Messages;
+import org.dual.resurrection.assistant.domain.ProposalItem;
+import org.dual.resurrection.assistant.domain.ProposalKind;
+import org.dual.resurrection.assistant.domain.ProposalLine;
+import org.dual.resurrection.assistant.domain.ProposalRejectedException;
+import org.dual.resurrection.assistant.domain.ProposalView;
+import org.dual.resurrection.assistant.domain.VisionUnreadableException;
+import org.dual.resurrection.assistant.port.in.IPhotoReader;
+import org.dual.resurrection.assistant.port.in.IProposals;
+import org.dual.resurrection.food.domain.Food;
+import org.dual.resurrection.food.domain.FoodEventSource;
+import org.dual.resurrection.food.domain.FoodPortion;
+import org.dual.resurrection.food.domain.FoodRejectedException;
+import org.dual.resurrection.food.domain.FoodSource;
+import org.dual.resurrection.food.domain.FoodUnit;
+import org.dual.resurrection.food.domain.Nutrients;
+import org.dual.resurrection.food.port.in.IFoods;
+import org.dual.resurrection.goal.domain.GoalTargets;
+import org.dual.resurrection.goal.port.in.IGoals;
+import org.dual.resurrection.health.domain.EnergyBalance;
+import org.dual.resurrection.health.port.in.IHealth;
+import org.dual.resurrection.intake.domain.DayTotals;
+import org.dual.resurrection.intake.domain.FoodShare;
+import org.dual.resurrection.intake.domain.WindowAnalysis;
+import org.dual.resurrection.intake.port.in.IIntakeAnalysis;
+import org.dual.resurrection.intake.domain.Intake;
+import org.dual.resurrection.intake.domain.IntakeRejectedException;
+import org.dual.resurrection.intake.domain.IntakeSource;
+import org.dual.resurrection.intake.port.in.IIntakeLog;
+import org.dual.resurrection.meal.domain.MealRejectedException;
+import org.dual.resurrection.meal.domain.MealSummary;
+import org.dual.resurrection.meal.port.in.IMeals;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+/**
+ * Gli strumenti del tracker nella chat. Leggono e scrivono con le STESSE porte della pagina (una sola base dati). Principio: agevolare l'inserimento.
+ * <ul>
+ *   <li>registrare un cibo o un pasto GIA' in anagrafica con una quantita' detta dalla persona e' diretto (con «Annulla» sotto la risposta);</li>
+ *   <li>tutto cio' che porta valori nuovi (web, etichetta, stima da foto) e' una PROPOSTA che la persona accetta con un bottone;</li>
+ *   <li>l'aritmetica (porzioni, scala per quantita', totali, porzione -> 100 g) la fa il codice: il modello passa id, quantita' e i valori come letti.</li>
+ * </ul>
+ * Nei turni non richiesti e nelle rigenerazioni con indicazioni non si scrive e non si spende. I ritorni sono in inglese; le parti (schede, bottoni) nella lingua
+ * della persona. Lo stato del turno sta nel {@code ToolContext} (il bean e' un singleton e lo streaming esegue i tool su un altro thread).
+ */
+@Component
+@Order(20)
+public class TrackerChatToolkit implements IChatToolkit {
+
+    static final String PROPOSALS = "tracker.proposals";
+    static final String LOGGED = "tracker.logged";
+    static final String LOG_KEYS = "tracker.logKeys";
+    static final String VISION_CALLS = "tracker.visionCalls";
+    static final int MAX_VISION_CALLS = 3;
+
+    private static final String NO_RETRY = " Do not retry; tell the user.";
+
+    private final IFoods foods;
+    private final IIntakeAnalysis analysis;
+    private final IGoals goals;
+    private final IHealth health;
+    private final IMeals meals;
+    private final IIntakeLog intake;
+    private final IProposals proposals;
+    private final IPhotoReader photos;
+    private final ISystemEvents systemEvents;
+    private final Messages messages;
+
+    public TrackerChatToolkit(IFoods foods, IMeals meals, IIntakeLog intake, IIntakeAnalysis analysis, IGoals goals, IHealth health, IProposals proposals,
+                              IPhotoReader photos, ISystemEvents systemEvents, Messages messages) {
+        this.health = health;
+        this.foods = foods;
+        this.analysis = analysis;
+        this.goals = goals;
+        this.meals = meals;
+        this.intake = intake;
+        this.proposals = proposals;
+        this.photos = photos;
+        this.systemEvents = systemEvents;
+        this.messages = messages;
+    }
+
+    /** Una registrazione fatta in questo turno, per il bottone «Annulla». */
+    record Logged(long intakeId, String name) {
+    }
+
+    @Override
+    public String id() {
+        return "tracker";
+    }
+
+    @Override
+    public String promptSection() {
+        return "deep-chat.section.tracker";
+    }
+
+    @Override
+    public void beginTurn(Map<String, Object> toolContext) {
+        toolContext.put(PROPOSALS, new CopyOnWriteArrayList<Long>());
+        toolContext.put(LOGGED, new CopyOnWriteArrayList<Logged>());
+        toolContext.put(LOG_KEYS, ConcurrentHashMap.newKeySet());
+        toolContext.put(VISION_CALLS, new AtomicInteger());
+    }
+
+    /** Sotto la risposta: una scheda per ogni proposta con «Conferma»/«Scarta», e «Annulla» per ogni registrazione diretta. */
+    @Override
+    public void endTurn(Map<String, Object> toolContext, ChatTurnResult result) {
+        if (toolContext.get(PROPOSALS) instanceof List<?> ids) {
+            for (Object id : ids.stream().distinct().toList()) {
+                proposals.find((Long) id).ifPresent(view -> {
+                    result.part(TrackerProposalPartType.TYPE, card(view));
+                    result.part(ChatPart.actions(List.of(
+                            new ChatAction(messages.get("chat.proposal.accept"), "post", "/proposals/" + id + "/accept", null,
+                                    messages.get("chat.proposal.accepted"), messages.get("chat.proposal.failed")),
+                            new ChatAction(messages.get("chat.proposal.dismiss"), "post", "/proposals/" + id + "/dismiss", null,
+                                    messages.get("chat.proposal.dismissed"), messages.get("chat.proposal.failed")))));
+                });
+            }
+        }
+        if (toolContext.get(LOGGED) instanceof List<?> logged && !logged.isEmpty()) {
+            List<ChatAction> undo = new ArrayList<>();
+            for (Object entry : logged) {
+                Logged l = (Logged) entry;
+                undo.add(new ChatAction(messages.get("chat.logged.undo", l.name()), "post", "/intake/" + l.intakeId() + "/delete",
+                        messages.get("chat.logged.undoConfirm"), messages.get("chat.logged.undone"), messages.get("chat.proposal.failed")));
+            }
+            result.part(ChatPart.actions(undo));
+        }
+    }
+
+    // ---------------------------------------------------------------- lettura
+
+    @Tool(description = "Search the user's own food list by name (empty query = all, at most 30). Returns for each food its id, unit (g or ml), the values "
+            + "per 100 g/ml and its named portions with ids. Always call this before logging a food, to get the id. Read-only and free.")
+    public String findFoods(@ToolParam(description = "Part of the food name, e.g. 'yogurt'; empty for all", required = false) String query) {
+        try {
+            List<Food> found = foods.search(query == null ? "" : query, 30);
+            if (found.isEmpty()) {
+                return "No food in the user's list matches \"" + query + "\". You can propose a new food (proposeFood) with values from a label or the web.";
+            }
+            StringBuilder out = new StringBuilder();
+            for (Food food : found) {
+                out.append("- #").append(food.getId()).append(' ').append(food.getName()).append(" (").append(food.getUnit().symbol()).append("): per 100 ")
+                        .append(food.getUnit().symbol()).append(' ').append(describe(food.per100()));
+                List<FoodPortion> portions = foods.portions(food.getId());
+                if (!portions.isEmpty()) {
+                    out.append("; portions: ");
+                    for (FoodPortion p : portions) {
+                        out.append("[portion #").append(p.getId()).append(' ').append(p.getLabel()).append(" = ").append(plain(p.getAmount()))
+                                .append(' ').append(food.getUnit().symbol()).append("] ");
+                    }
+                }
+                out.append('\n');
+            }
+            return out.toString().strip();
+        } catch (RuntimeException e) {
+            return failure("findFoods", e);
+        }
+    }
+
+    @Tool(description = "List the user's saved meals (shortcuts such as 'usual breakfast') with id, number of foods and calories. Read-only and free.")
+    public String listMeals() {
+        try {
+            List<MealSummary> all = meals.list();
+            if (all.isEmpty()) {
+                return "The user has no saved meals.";
+            }
+            StringBuilder out = new StringBuilder();
+            for (MealSummary m : all) {
+                out.append("- meal #").append(m.meal().getId()).append(' ').append(m.meal().getName()).append(": ").append(m.items()).append(" foods, ")
+                        .append(round(m.total().kcal())).append(" kcal\n");
+            }
+            return out.toString().strip();
+        } catch (RuntimeException e) {
+            return failure("listMeals", e);
+        }
+    }
+
+    @Tool(description = "The totals (kcal, protein, carbs, fat, saturated fat) and the entries of a day. Read-only and free.")
+    public String daySummary(@ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day) {
+        try {
+            return summary(TurnMoment.day(day, intake.today()));
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (RuntimeException e) {
+            return failure("daySummary", e);
+        }
+    }
+
+    @Tool(description = "Analyse a period of the user's diary: averages per logged day (today excluded while in progress), totals, logged days, "
+            + "current streak, estimated energy split, the foods with most calories, the user's daily goals and, if imported from Apple Health, energy "
+            + "burned and the calorie balance. Read-only and free. Use it for questions "
+            + "like 'how am I doing this week'. Report the numbers as given; do not recompute them.")
+    public String analyzePeriod(@ToolParam(description = "First day: 'today', 'yesterday' or YYYY-MM-DD; empty = 6 days before the last day", required = false)
+                                String from,
+                                @ToolParam(description = "Last day: 'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String to) {
+        try {
+            LocalDate today = intake.today();
+            LocalDate end = TurnMoment.day(to, today);
+            LocalDate start = from == null || from.isBlank() ? end.minusDays(6) : TurnMoment.day(from, today);
+            WindowAnalysis a = analysis.analyze(start, end);
+            GoalTargets g = goals.current();
+            StringBuilder out = new StringBuilder("Period " + a.from() + " to " + a.to() + ": " + a.daysLogged() + " of " + a.days().size()
+                    + " days logged; current streak " + analysis.currentStreak() + " days.\n");
+            if (a.average() == null) {
+                out.append("No logged days in this period.");
+                return out.toString();
+            }
+            out.append("Average per logged day (").append(a.averageDays()).append(" days").append(a.todayPartial() ? ", today excluded" : "").append("): ")
+                    .append(describe(a.average())).append('\n');
+            if (!a.split().isEmpty()) {
+                out.append("Estimated energy split: protein ").append(a.split().proteinPct()).append("%, carbs ").append(a.split().carbsPct())
+                        .append("%, fat ").append(a.split().fatPct()).append("% (saturated ").append(a.split().satFatPct()).append("%).\n");
+            }
+            // Dai dati di Salute solo energia consumata e bilancio (nient'altro va al provider del modello).
+            EnergyBalance energy = EnergyBalance.of(a.days(), health.days(a.from(), a.to()), today, health.typical());
+            if (energy.hasData()) {
+                out.append("Energy burned (Apple Health, active + resting): ").append(energy.averageExpenditure() == null ? "n/a"
+                        : round(energy.averageExpenditure()) + " kcal per day over " + energy.expenditureDays() + " days").append(". Balance eaten - burned: ")
+                        .append(energy.averageBalance() == null ? "n/a (no day with both)" : round(energy.averageBalance()) + " kcal per day over "
+                                + energy.balanceDays() + " days with both (negative = deficit)").append(".\n");
+            }
+            out.append(g.isEmpty() ? "The user has no goals set (they can set them on the Goals page)." : "Daily goals: " + goalText(g)).append('\n');
+            if (!a.topFoods().isEmpty()) {
+                out.append("Foods with most calories:");
+                for (FoodShare f : a.topFoods().subList(0, Math.min(5, a.topFoods().size()))) {
+                    out.append("\n- ").append(f.name()).append(": ").append(round(f.kcal())).append(" kcal, ").append(f.times()).append(" times");
+                }
+            }
+            return out.toString().strip();
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (IntakeRejectedException e) {
+            return refused(e.messageKey());
+        } catch (RuntimeException e) {
+            return failure("analyzePeriod", e);
+        }
+    }
+
+    private static String goalText(GoalTargets g) {
+        List<String> parts = new ArrayList<>();
+        if (g.kcal() != null) {
+            parts.add(round(g.kcal()) + " kcal");
+        }
+        if (g.protein() != null) {
+            parts.add("protein " + plain(g.protein()) + " g");
+        }
+        if (g.carbs() != null) {
+            parts.add("carbs " + plain(g.carbs()) + " g");
+        }
+        if (g.fat() != null) {
+            parts.add("fat " + plain(g.fat()) + " g");
+        }
+        if (g.satFatMax() != null) {
+            parts.add("saturated fat at most " + plain(g.satFatMax()) + " g");
+        }
+        return String.join(", ", parts) + ".";
+    }
+
+    // ---------------------------------------------------------------- scrittura diretta (cibi e pasti gia' noti)
+
+    @Tool(description = "Log that the user ate a food that is ALREADY in their list (use findFoods first for the id). Give either the quantity in the food's unit "
+            + "(g or ml) or a portion id with a count, e.g. portion #4 x 2; the app does the maths. Only when the user said what and how much they ate. "
+            + "Do not call twice for the same thing.")
+    public String logFood(@ToolParam(description = "The food id (#n from findFoods)") Long foodId,
+                          @ToolParam(description = "Quantity in g or ml; omit when using a portion", required = false) Double quantity,
+                          @ToolParam(description = "A portion id (portion #n from findFoods)", required = false) Long portionId,
+                          @ToolParam(description = "How many portions; default 1", required = false) Double portionCount,
+                          @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
+                          @ToolParam(description = "Local time HH:mm; empty = now (or noon on another day)", required = false) String time,
+                          ToolContext toolContext) {
+        Map<String, Object> context = context(toolContext);
+        if (restricted(context)) {
+            return "Logging is not available in this turn. Do not retry; suggest the user logs it from the Today page.";
+        }
+        try {
+            if (foodId == null) {
+                return "A food id is required: call findFoods first.";
+            }
+            BigDecimal amount = amount(foodId, quantity, portionId, portionCount);
+            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
+            if (!firstTime(context, "food:" + foodId + ":" + amount.toPlainString() + ":" + day + ":" + time)) {
+                return "Already logged in this turn: do not log it again.";
+            }
+            Intake entry = intake.logFood(foodId, amount, at, IntakeSource.CHAT);
+            remember(context, entry);
+            return "Logged " + plain(entry.getQuantity()) + " " + entry.getUnit().symbol() + " of " + entry.getFoodName() + " on " + entry.getLocalDate() + ": "
+                    + describe(entry.nutrients()) + ". The user can undo it with the button under your reply.\n" + summary(entry.getLocalDate());
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (IntakeRejectedException e) {
+            return refused(e.messageKey());
+        } catch (RuntimeException e) {
+            return failure("logFood", e);
+        }
+    }
+
+    @Tool(description = "Log a saved meal (listMeals for the id): one entry per food of the meal, optionally scaled (0.5 = half). Only when the user said they ate it.")
+    public String logMeal(@ToolParam(description = "The meal id (meal #n from listMeals)") Long mealId,
+                          @ToolParam(description = "Scale, default 1", required = false) Double multiplier,
+                          @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
+                          @ToolParam(description = "Local time HH:mm; empty = now (or noon on another day)", required = false) String time,
+                          ToolContext toolContext) {
+        Map<String, Object> context = context(toolContext);
+        if (restricted(context)) {
+            return "Logging is not available in this turn. Do not retry; suggest the user logs it from the Today page.";
+        }
+        try {
+            if (mealId == null) {
+                return "A meal id is required: call listMeals first.";
+            }
+            BigDecimal scale = multiplier == null ? BigDecimal.ONE : BigDecimal.valueOf(multiplier);
+            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
+            if (!firstTime(context, "meal:" + mealId + ":" + scale.toPlainString() + ":" + day + ":" + time)) {
+                return "Already logged in this turn: do not log it again.";
+            }
+            List<Intake> entries = intake.logMeal(mealId, scale, at, IntakeSource.CHAT);
+            entries.forEach(entry -> remember(context, entry));
+            return "Logged meal \"" + entries.get(0).getMealName() + "\" (" + entries.size() + " entries). The user can undo each entry with the buttons under your reply.\n"
+                    + summary(entries.get(0).getLocalDate());
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (IntakeRejectedException e) {
+            return refused(e.messageKey());
+        } catch (MealRejectedException e) {
+            return refused(e.messageKey());
+        } catch (RuntimeException e) {
+            return failure("logMeal", e);
+        }
+    }
+
+    // ---------------------------------------------------------------- proposte (valori nuovi: si confermano con un bottone)
+
+    @Tool(description = "Propose a NEW food for the user's list with its values per 100 g (or 100 ml for liquids), e.g. found on the web (give the page as "
+            + "sourceUrl) or typed by the user. Nothing is saved until the user presses Confirm under your reply. With logQuantity the food is also logged "
+            + "on confirmation. Copy the values exactly as found; never compute them yourself.")
+    public String proposeFood(@ToolParam(description = "Food name, e.g. 'Greek yogurt 2% (Brand)'") String name,
+                              @ToolParam(description = "'g' for solids, 'ml' for liquids") String unit,
+                              @ToolParam(description = "kcal per 100 g/ml") Double kcal,
+                              @ToolParam(description = "protein g per 100 g/ml") Double protein,
+                              @ToolParam(description = "carbohydrates g per 100 g/ml") Double carbs,
+                              @ToolParam(description = "fat g per 100 g/ml") Double fat,
+                              @ToolParam(description = "saturated fat g per 100 g/ml") Double saturatedFat,
+                              @ToolParam(description = "dietary fibre g per 100 g/ml, only if the source gives it; never guess", required = false) Double fiber,
+                              @ToolParam(description = "The web page the values come from", required = false) String sourceUrl,
+                              @ToolParam(description = "Also log this quantity (g/ml) on confirmation", required = false) Double logQuantity,
+                              @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
+                              @ToolParam(description = "Local time HH:mm; empty = now", required = false) String time,
+                              ToolContext toolContext) {
+        Map<String, Object> context = context(toolContext);
+        try {
+            if (kcal == null || protein == null || carbs == null || fat == null || saturatedFat == null) {
+                return "All five values per 100 are required (kcal, protein, carbs, fat, saturatedFat). Ask the user or search for them.";
+            }
+            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
+            String url = sourceUrl == null || sourceUrl.isBlank() || !sourceUrl.strip().matches("(?i)https?://\\S{1,480}") ? null : sourceUrl.strip();
+            Nutrients per100 = new Nutrients(dec(kcal), dec(protein), dec(carbs), dec(fat), dec(saturatedFat), fiber == null ? null : dec(fiber));
+            ProposalView view = proposals.propose(ProposalKind.FOOD, name, logAt(at, logQuantity),
+                    List.of(new ProposalLine(name, null, "ml".equalsIgnoreCase(unit) ? FoodUnit.ML : FoodUnit.G, logQuantity == null ? null : dec(logQuantity),
+                            per100, url != null ? FoodSource.WEB : FoodSource.AI, url)));
+            track(context, view);
+            return "Proposed \"" + view.proposal().getTitle() + "\". It is NOT saved yet: the user must press Confirm under your reply.";
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (ProposalRejectedException e) {
+            return refused(e.messageKey());
+        } catch (RuntimeException e) {
+            return failure("proposeFood", e);
+        }
+    }
+
+    @Tool(description = "Read the nutrition label in a photo the user attached to THIS message and propose it as a new food (confirmed by the user with a "
+            + "button). Use it when the photo shows a nutrition facts table. The app reads and converts the values; you only pass the product name if the user "
+            + "said it. Paid: call once per photo.")
+    public String readNutritionLabel(@ToolParam(description = "Product name if the user said it", required = false) String productName,
+                                     @ToolParam(description = "Also log this quantity (g/ml) on confirmation", required = false) Double logQuantity,
+                                     @ToolParam(description = "Which attached image, 1 = first; default the last", required = false) Integer imageNumber,
+                                     @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
+                                     @ToolParam(description = "Local time HH:mm; empty = now", required = false) String time,
+                                     ToolContext toolContext) {
+        Map<String, Object> context = context(toolContext);
+        try {
+            String denied = visionDenied(context);
+            if (denied != null) {
+                return denied;
+            }
+            Optional<String> image = image(context, imageNumber);
+            if (image.isEmpty()) {
+                return "No image is attached to the user's current message. Ask the user to attach the photo of the label to their message.";
+            }
+            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
+            ProposalView view = photos.readLabel(image.get(), productName, logQuantity == null ? null : dec(logQuantity), logAt(at, logQuantity));
+            track(context, view);
+            ProposalItem item = view.items().get(0);
+            return "Read the label of \"" + item.getName() + "\": per 100 " + item.getUnit().symbol() + " " + describe(item.per100())
+                    + ". Proposed as a new food, NOT saved yet: the user must check the values and press Confirm under your reply.";
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (VisionUnreadableException e) {
+            return e.getMessage() + " Ask the user for a sharper photo of the label or to type the values. Do not retry with the same photo.";
+        } catch (ProposalRejectedException e) {
+            return refused(e.messageKey());
+        } catch (RuntimeException e) {
+            return failure("readNutritionLabel", e);
+        }
+    }
+
+    @Tool(description = "Estimate the calories and macronutrients of a meal from a photo the user attached to THIS message (a plate, a dish). The estimate "
+            + "is proposed for logging and saved only when the user presses Confirm. Say clearly it is an estimate. Paid: call once per photo.")
+    public String estimateMealFromPhoto(@ToolParam(description = "What the user said about the meal, e.g. 'pasta al pomodoro, porzione grande'", required = false)
+                                        String description,
+                                        @ToolParam(description = "Which attached image, 1 = first; default the last", required = false) Integer imageNumber,
+                                        @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
+                                        @ToolParam(description = "Local time HH:mm; empty = now", required = false) String time,
+                                        ToolContext toolContext) {
+        Map<String, Object> context = context(toolContext);
+        try {
+            String denied = visionDenied(context);
+            if (denied != null) {
+                return denied;
+            }
+            Optional<String> image = image(context, imageNumber);
+            if (image.isEmpty()) {
+                return "No image is attached to the user's current message. Ask the user to attach the photo of the meal to their message.";
+            }
+            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
+            ProposalView view = photos.estimatePlate(image.get(), description, at);
+            track(context, view);
+            StringBuilder out = new StringBuilder("Estimated \"" + view.proposal().getTitle() + "\":\n");
+            for (ProposalItem item : view.items()) {
+                out.append("- ").append(item.getName()).append(" ~").append(plain(item.getQuantity())).append(' ').append(item.getUnit().symbol()).append(": ")
+                        .append(describe(item.forQuantity())).append('\n');
+            }
+            out.append("Total ").append(describe(view.total())).append(". It is an ESTIMATE and is NOT logged yet: the user must press Confirm under your reply.");
+            return out.toString();
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (VisionUnreadableException e) {
+            return e.getMessage() + " Ask the user to describe the meal in words instead. Do not retry with the same photo.";
+        } catch (ProposalRejectedException e) {
+            return refused(e.messageKey());
+        } catch (RuntimeException e) {
+            return failure("estimateMealFromPhoto", e);
+        }
+    }
+
+    // ---------------------------------------------------------------- supporto
+
+    private BigDecimal amount(long foodId, Double quantity, Long portionId, Double portionCount) {
+        if (portionId != null) {
+            FoodPortion portion = foods.findPortion(portionId).filter(p -> p.getFoodId() == foodId)
+                    .orElseThrow(() -> new IllegalArgumentException("Portion #" + portionId + " does not belong to food #" + foodId + "."));
+            BigDecimal count = portionCount == null ? BigDecimal.ONE : BigDecimal.valueOf(portionCount);
+            if (count.signum() <= 0) {
+                throw new IllegalArgumentException("The portion count must be greater than zero.");
+            }
+            return portion.getAmount().multiply(count).setScale(2, RoundingMode.HALF_UP);
+        }
+        if (quantity == null || quantity <= 0) {
+            throw new IllegalArgumentException("Give a quantity greater than zero or a portion id.");
+        }
+        return dec(quantity);
+    }
+
+    private String summary(LocalDate date) {
+        DayTotals totals = intake.totals(date);
+        StringBuilder out = new StringBuilder("Day " + date + " total (" + totals.entries() + " entries): " + describe(totals.total()));
+        for (Intake entry : intake.day(date)) {
+            out.append("\n- ").append(entry.getFoodName()).append(' ').append(plain(entry.getQuantity())).append(' ').append(entry.getUnit().symbol())
+                    .append(": ").append(round(entry.nutrients().kcal())).append(" kcal");
+        }
+        return out.toString();
+    }
+
+    /** Con una quantita' da registrare il momento conta; senza, la proposta crea solo un cibo e il momento non serve. */
+    private static Instant logAt(Instant at, Double logQuantity) {
+        return logQuantity == null ? null : (at == null ? Instant.now() : at);
+    }
+
+    private static boolean restricted(Map<String, Object> context) {
+        return Boolean.TRUE.equals(context.get(ChatTurnContext.UNPROMPTED)) || Boolean.TRUE.equals(context.get(ChatTurnContext.REGENERATED_WITH_HINTS));
+    }
+
+    private static String visionDenied(Map<String, Object> context) {
+        if (Boolean.TRUE.equals(context.get(ChatTurnContext.UNPROMPTED))) {
+            return "Not available in unprompted turns, do not try again.";
+        }
+        if (context.get(VISION_CALLS) instanceof AtomicInteger calls && calls.incrementAndGet() > MAX_VISION_CALLS) {
+            return "Photo reading limit reached for this message (" + MAX_VISION_CALLS + "). Do not retry; ask the user to send the next photo in a new message.";
+        }
+        return null;
+    }
+
+    /** Il nome nello storage dell'immagine allegata al messaggio corrente ({@code /images/<nome>}); vuoto se non ce n'e'. */
+    static Optional<String> image(Map<String, Object> context, Integer imageNumber) {
+        if (!(context.get(ChatTurnContext.ATTACHMENTS) instanceof List<?> files) || files.isEmpty()) {
+            return Optional.empty();
+        }
+        int index = imageNumber == null ? files.size() - 1 : imageNumber - 1;
+        if (index < 0 || index >= files.size() || !(files.get(index) instanceof FileRef ref) || ref.src() == null || !ref.src().startsWith("/images/")) {
+            return Optional.empty();
+        }
+        String filename = ref.src().substring("/images/".length());
+        return filename.isEmpty() || filename.contains("/") || filename.contains("..") ? Optional.empty() : Optional.of(filename);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static boolean firstTime(Map<String, Object> context, String key) {
+        return !(context.get(LOG_KEYS) instanceof Set<?> keys) || ((Set<Object>) keys).add(key);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void remember(Map<String, Object> context, Intake entry) {
+        if (context.get(LOGGED) instanceof List<?> logged) {
+            ((List<Object>) logged).add(new Logged(entry.getId(), entry.getFoodName()));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void track(Map<String, Object> context, ProposalView view) {
+        if (context.get(PROPOSALS) instanceof List<?> ids) {
+            ((List<Object>) ids).add(view.proposal().getId());
+        }
+    }
+
+    private Map<String, Object> card(ProposalView view) {
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (ProposalItem item : view.items()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("name", item.getName());
+            row.put("unit", item.getUnit().symbol());
+            row.put("quantity", item.getQuantity() == null ? null : plain(item.getQuantity()));
+            Nutrients shown = item.getQuantity() == null ? item.per100() : item.forQuantity();
+            row.put("kcal", round(shown.kcal()));
+            row.put("protein", plain(shown.protein()));
+            row.put("carbs", plain(shown.carbs()));
+            row.put("fat", plain(shown.fat()));
+            row.put("satFat", plain(shown.satFat()));
+            row.put("per100", item.getQuantity() == null);
+            row.put("source", item.getSource().name());
+            row.put("sourceUrl", item.getSourceUrl());
+            items.add(row);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", view.proposal().getId());
+        data.put("kind", view.proposal().getKind().name());
+        data.put("title", view.proposal().getTitle());
+        data.put("items", items);
+        // ChatPart copia i dati con Map.copyOf: al primo livello nessun valore nullo (una chiave assente si legge come null nel fragment).
+        if (view.total() != null) {
+            data.put("totalKcal", round(view.total().kcal()));
+        }
+        return data;
+    }
+
+    private String refused(String messageKey) {
+        return "Refused by the app: " + messages.get(messageKey) + NO_RETRY;
+    }
+
+    /** Un guasto vero: si registra (mai il contenuto della conversazione) e il modello lo dice senza riprovare. */
+    private String failure(String operation, RuntimeException e) {
+        systemEvents.record(FoodEventSource.TRACKER, "chat." + operation, e, null);
+        return "The operation failed because of an internal error." + NO_RETRY;
+    }
+
+    private static Map<String, Object> context(ToolContext toolContext) {
+        return toolContext == null || toolContext.getContext() == null ? Map.of() : toolContext.getContext();
+    }
+
+    private static String describe(Nutrients n) {
+        return round(n.kcal()) + " kcal, protein " + plain(n.protein()) + " g, carbs " + plain(n.carbs()) + " g, fat " + plain(n.fat()) + " g (saturated "
+                + plain(n.satFat()) + " g)" + (n.fiber() == null ? "" : ", fibre " + plain(n.fiber()) + " g");
+    }
+
+    private static String round(BigDecimal value) {
+        return value.setScale(0, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private static String plain(BigDecimal value) {
+        return value == null ? "" : value.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
+    private static BigDecimal dec(Double value) {
+        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP);
+    }
+}

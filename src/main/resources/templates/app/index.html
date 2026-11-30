@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="#{index.title}">Oggi</title>
+</head>
+<body>
+<!--
+  Oggi: mobile-first, in due schede scelte dal server (?tab=). «Registra» (di partenza, e' la cosa che si fa piu' spesso): proposte, inserimento rapido,
+  pasti-scorciatoia e una riga di sintesi del giorno. «Riepilogo»: totali e elenco del giorno. Il fragment `fragments/app/today :: day` e' il bersaglio di
+  htmx in entrambe (completo o sintetico secondo `tab`); il riquadro «Da controllare» del core sta sotto le schede.
+-->
+<div layout:fragment="content" class="flex flex-col gap-6" data-pull-refresh>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <h1 class="m-0 text-2xl md:text-3xl" th:text="${isToday} ? #{today.title} : ${dateLabel}">Oggi</h1>
+            <p th:if="${isToday}" class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="${dateLabel}">giovedì 26 novembre 2026</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a th:replace="~{fragments/core/button :: neutralLink(href=@{/(date=${prevIso},tab=${tab})}, text=#{today.nav.prev}, extraClass=null, size=null)}">Giorno prima</a>
+            <!-- th:replace vince su th:if sullo stesso elemento: la condizione sta su un th:block che avvolge. -->
+            <th:block th:if="${hasNext}"><a th:replace="~{fragments/core/button :: neutralLink(href=@{/(date=${nextIso},tab=${tab})}, text=#{today.nav.next}, extraClass=null, size=null)}">Giorno dopo</a></th:block>
+            <th:block th:unless="${isToday}"><a th:replace="~{fragments/core/button :: neutralLink(href=@{/(tab=${tab})}, text=#{today.nav.today}, extraClass=null, size=null)}">Oggi</a></th:block>
+        </div>
+    </div>
+
+    <th:block th:replace="~{fragments/core/tabs :: list(extraClass='-mb-2', body=~{::#today-tabs})}">
+        <th:block id="today-tabs">
+            <a th:replace="~{fragments/core/tabs :: tab(text=#{today.tab.log}, href=@{/(tab='registra',date=${isToday} ? null : ${dateIso})}, hxTarget=null, selected=${tab == 'registra'}, compact=false)}">Registra</a>
+            <a th:replace="~{fragments/core/tabs :: tab(text=#{today.tab.summary}, href=@{/(tab='riepilogo',date=${isToday} ? null : ${dateIso})}, hxTarget=null, selected=${tab == 'riepilogo'}, compact=false)}">Riepilogo</a>
+        </th:block>
+    </th:block>
+
+    <th:block th:if="${tab == 'registra'}">
+    <!-- Le proposte da confermare (chat, foto, suggerimenti): caricate a parte, si ricaricano con l'evento tracker-changed. -->
+    <div id="today-proposals" th:hx-get="@{/today/proposals}" hx-trigger="load, refresh-list from:body" hx-swap="outerHTML"></div>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{today.add.title}, body=~{::#today-add-body}, href=null, linkText=null)}">
+        <div id="today-add-body">
+            <p th:if="${#maps.isEmpty(foodOptions)}" class="m-0 text-ink-muted dark:text-ink-muted-dark">
+                <span th:text="#{today.add.noFoods}">Non hai ancora cibi.</span>
+                <a th:href="@{/crud/food-catalog}" th:text="#{today.add.createFood}">Crea il primo cibo</a>
+            </p>
+            <form th:unless="${#maps.isEmpty(foodOptions)}" th:action="@{/intake}" method="post" th:hx-post="@{/intake}" hx-target="#today-day" hx-swap="outerHTML"
+                  hx-on::after-request="this.querySelector('[name=quantity]').value = ''" class="flex flex-wrap items-end gap-3">
+                <input type="hidden" name="date" th:value="${dateIso}">
+                <input type="hidden" name="tab" value="registra">
+                <div class="min-w-48 flex-1">
+                    <label for="intake-food" class="mt-0" th:text="#{today.add.food}">Cibo</label>
+                    <div class="relative" x-data="pinesSelect" x-bind="root" data-searchable>
+                        <select id="intake-food" name="food" class="sr-only" tabindex="-1" aria-hidden="true" required>
+                            <option th:each="option : ${foodOptions}" th:value="${option.key}" th:text="${option.value}">Cibo</option>
+                        </select>
+                        <div th:replace="~{fragments/core/select :: ui}"></div>
+                    </div>
+                </div>
+                <div class="w-40">
+                    <label for="intake-quantity" class="mt-0" th:text="#{today.add.quantity}">Quantità</label>
+                    <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#intake-quantity}, clearable=true, title=null)}">
+                        <input type="text" inputmode="decimal" id="intake-quantity" name="quantity" autocomplete="off">
+                    </th:block>
+                </div>
+                <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)}">Aggiungi</button>
+            </form>
+        </div>
+    </th:block>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{today.meals.title}, body=~{::#today-meals-body}, href=null, linkText=null)}">
+        <div id="today-meals-body">
+            <p th:if="${#maps.isEmpty(mealOptions)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{today.meals.none}">Nessun pasto.</p>
+            <div th:unless="${#maps.isEmpty(recentMeals)}" class="mb-3 flex flex-wrap gap-2">
+                <th:block th:each="m : ${recentMeals}">
+                    <button th:replace="~{fragments/core/button :: neutral(type='button', text=${m.value}, hxGet=null, hxPost=@{/intake/meal(mealId=${m.key},date=${dateIso},tab='registra')}, hxTarget='#today-day', hxSwap='outerHTML', extraClass=null, size=null)}">Pasto</button>
+                </th:block>
+            </div>
+            <form th:unless="${#maps.isEmpty(mealOptions)}" th:action="@{/intake/meal}" method="post" th:hx-post="@{/intake/meal}" hx-target="#today-day" hx-swap="outerHTML"
+                  hx-on::after-request="this.querySelector('[name=multiplier]').value = ''" class="flex flex-wrap items-end gap-3">
+                <input type="hidden" name="date" th:value="${dateIso}">
+                <input type="hidden" name="tab" value="registra">
+                <div class="min-w-48 flex-1">
+                    <label for="intake-meal" class="mt-0" th:text="#{today.meals.select}">Pasto</label>
+                    <div class="relative" x-data="pinesSelect" x-bind="root" data-searchable>
+                        <select id="intake-meal" name="mealId" class="sr-only" tabindex="-1" aria-hidden="true" required>
+                            <option th:each="option : ${mealOptions}" th:value="${option.key}" th:text="${option.value}">Pasto</option>
+                        </select>
+                        <div th:replace="~{fragments/core/select :: ui}"></div>
+                    </div>
+                </div>
+                <div class="w-24">
+                    <label for="intake-multiplier" class="mt-0" th:text="#{today.meals.multiplier}">Volte</label>
+                    <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#intake-multiplier}, clearable=true, title=null)}">
+                        <input type="text" inputmode="decimal" id="intake-multiplier" name="multiplier" placeholder="1" autocomplete="off">
+                    </th:block>
+                </div>
+                <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)}">Registra</button>
+            </form>
+        </div>
+    </th:block>
+
+    <div th:replace="~{fragments/app/today :: day}"></div>
+    </th:block>
+
+    <th:block th:unless="${tab == 'registra'}">
+        <div th:replace="~{fragments/app/today :: day}"></div>
+    </th:block>
+
+    <th:block th:replace="~{fragments/core/events-attention :: card(events=${attention})}"></th:block>
+</div>
+</body>
+</html>

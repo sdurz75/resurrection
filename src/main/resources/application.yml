@@ -1,0 +1,29 @@
+# Config dell'APP. Il resto, riusabile, e' nei file importati qui sotto (una chiave di un file importato vince su questa: si cambia da
+# env/.env, da un profilo o da -D). Tra gli import vince l'ULTIMO: il .env sta per ultimo, cosi' sovrascrive anche i valori letterali
+# dei file importati prima. Il .env (working directory) e' un file .properties: HX_DB_*, HX_STORAGE_*, SERVER_PORT, ...
+spring:
+  config:
+    import: classpath:core.yml,classpath:ai.yml,classpath:prompts.properties,optional:file:.env[.properties]
+  application:
+    name: resurrection
+  ai:
+    model:
+      # Niente ricerca semantica (decisione del 2026-11-26): nessun modello di embedding, nessuna chiamata remota per indicizzare.
+      embedding: none
+
+app:
+  # Ricerca semantica (/search) spenta: per poche centinaia di cibi basta la ricerca tollerante in Postgres (pg_trgm + unaccent, vedi FoodRepository).
+  search:
+    enabled: false
+  layout:
+    # Navigazione: top (barra in alto; su mobile la barra in basso e il menu account, se l'app dichiara voci con ILayoutContributor#bottomNav) oppure sidebar
+    # (menu laterale, selettore tema in fondo: NIENTE barra in basso su mobile).
+    nav: top
+  chat:
+    # Foto in chat (etichette e piatti): allegati accesi; servono anche il permesso chat:attach (non di base) e l'IChatAttachmentGate dell'app.
+    attachments:
+      enabled: true
+      max-files: 2
+    # Scorciatoie dello stato vuoto della chat (chiavi del bundle dell'app).
+    suggestions: [chat.suggestion.log, chat.suggestion.label, chat.suggestion.today]
+

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="#{dashboard.title}">Andamento</title>
+</head>
+<body>
+<div layout:fragment="breadcrumbs">
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath=null, parentText=null, current=#{dashboard.title})}"></nav>
+</div>
+
+<div layout:fragment="content" class="flex flex-col gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <h1 class="m-0" th:text="#{dashboard.title}">Andamento</h1>
+            <p class="m-0 hidden text-ink-muted md:block dark:text-ink-muted-dark" th:text="#{dashboard.intro}">Medie e andamento nel periodo.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a th:replace="~{fragments/core/button :: neutralLink(href=@{/body}, text=#{body.link}, extraClass=null, size=null)}">Corpo</a>
+            <a th:replace="~{fragments/core/button :: neutralLink(href=@{/goals}, text=#{dashboard.goals}, extraClass=null, size=null)}">Obiettivi</a>
+            <a th:replace="~{fragments/core/button :: neutralLink(href=@{/reports(from=${fromIso},to=${toIso})}, text=#{dashboard.report}, extraClass=null, size=null)}">Report</a>
+        </div>
+    </div>
+    <!-- I chip e il periodo scelto sostituiscono il corpo con htmx e aggiornano l'indirizzo (hx-push-url si eredita). -->
+    <div id="dashboard" hx-push-url="true">
+        <div th:replace="~{fragments/app/dashboard :: panel}"></div>
+    </div>
+</div>
+</body>
+</html>

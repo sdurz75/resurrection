@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Il corpo dell'andamento (pagina intera e risposta htmx dei chip). Variabili del model: analysis, error, window, fromIso, toIso, rangeLabel, metric, windows,
+  metrics, tiles, chart, chartTitle, chartDesc, rows, split, foods, hasGoals. Il grafico mostra UNA serie (il nutriente scelto) con la linea dell'obiettivo;
+  il disegno e' di <hexa-chart> (fragments/app/chart, spec da BarChart). Ogni barra e' un link al giorno: sul telefono il tocco porta al dettaglio, e la tabella
+  sotto «Mostra i dati» e' la lettura senza grafico.
+-->
+<div th:fragment="panel" id="dashboard-body" class="flex flex-col gap-4">
+    <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <th:block th:each="w : ${windows}">
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/dashboard(days=${w.key},metric=${metric},grain=${grain})}, text=${w.label}, selected=${w.selected}, hxTarget='#dashboard')}">7 giorni</a>
+        </th:block>
+    </div>
+
+    <th:block th:replace="~{fragments/core/collapsible-section :: section(title=#{dashboard.custom.title}, summary=${rangeLabel}, open=${window == null}, body=~{::#dashboard-custom})}">
+        <form id="dashboard-custom" th:action="@{/dashboard}" method="get" th:hx-get="@{/dashboard}" hx-target="#dashboard" hx-swap="innerHTML"
+              class="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="metric" th:value="${metric}">
+            <input type="hidden" name="grain" th:value="${grain}">
+            <div class="w-44">
+                <label for="dashboard-from" class="mt-0" th:text="#{dashboard.custom.from}">Dal</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#dashboard-from}, clearable=false, title=null)}">
+                    <input type="date" id="dashboard-from" name="from" th:value="${fromIso}" required>
+                </th:block>
+            </div>
+            <div class="w-44">
+                <label for="dashboard-to" class="mt-0" th:text="#{dashboard.custom.to}">Al</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#dashboard-to}, clearable=false, title=null)}">
+                    <input type="date" id="dashboard-to" name="to" th:value="${toIso}" required>
+                </th:block>
+            </div>
+            <button th:replace="~{fragments/core/button :: neutral(type='submit', text=#{dashboard.custom.apply}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size=null)}">Mostra</button>
+        </form>
+    </th:block>
+
+    <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
+    <p class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="${rangeLabel}">1 nov 2026 – 26 nov 2026</p>
+
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <th:block th:each="t : ${tiles}">
+            <th:block th:replace="~{fragments/core/stat-tile :: tile(label=${t.label}, value=${t.value}, hint=${t.hint}, href=null, tone=${t.tone})}"></th:block>
+        </th:block>
+    </div>
+    <p th:if="${hasHealth}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{dashboard.balance.note}">Bilancio.</p>
+    <p th:unless="${hasGoals}" class="m-0 text-small text-ink-muted dark:text-ink-muted-dark">
+        <span th:text="#{dashboard.noGoals}">Nessun obiettivo impostato.</span>
+        <a th:href="@{/goals}" th:text="#{dashboard.setGoals}">Imposta gli obiettivi</a>
+    </p>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=${chartTitle}, body=~{::#dashboard-chart}, href=null, linkText=null)}">
+        <div id="dashboard-chart" class="flex flex-col gap-3">
+            <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                <th:block th:each="m : ${metrics}">
+                    <th:block th:if="${window != null}">
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/dashboard(days=${window},metric=${m.key},grain=${grain})}, text=${m.label}, selected=${m.selected}, hxTarget='#dashboard')}">kcal</a>
+                    </th:block>
+                    <th:block th:if="${window == null}">
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/dashboard(from=${fromIso},to=${toIso},metric=${m.key},grain=${grain})}, text=${m.label}, selected=${m.selected}, hxTarget='#dashboard')}">kcal</a>
+                    </th:block>
+                </th:block>
+            </div>
+            <div th:replace="~{fragments/app/chart :: chart(id='dashboard-chart-canvas', spec=${chart}, desc=${chartDesc}, list=false)}"></div>
+            <details>
+                <summary class="cursor-pointer text-small" th:text="#{dashboard.table.show}">Mostra i dati</summary>
+                <div class="mt-2 overflow-x-auto">
+                    <table class="w-full text-small">
+                        <thead>
+                        <tr class="text-left text-ink-muted dark:text-ink-muted-dark">
+                            <th scope="col" class="py-1 pr-3 font-normal" th:text="#{dashboard.table.day}">Giorno</th>
+                            <th scope="col" class="py-1 pr-3 text-right font-normal">kcal</th>
+                            <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{dashboard.table.protein}">P</th>
+                            <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{dashboard.table.carbs}">C</th>
+                            <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{dashboard.table.fat}">G</th>
+                            <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{dashboard.table.satfat}">S</th>
+                            <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{dashboard.table.fiber}">F</th>
+                            <th:block th:if="${hasHealth}">
+                                <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{dashboard.table.burned}">Consumate</th>
+                                <th scope="col" class="py-1 text-right font-normal" th:text="#{dashboard.table.balance}">Bilancio</th>
+                            </th:block>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="r : ${rows}" class="border-t border-line dark:border-line-dark">
+                            <td class="py-1 pr-3"><a th:href="@{/(date=${r.date})}" th:text="${r.label}">gio 26 nov</a></td>
+                            <td class="py-1 pr-3 text-right" th:text="${r.kcal}">1.850</td>
+                            <td class="py-1 pr-3 text-right" th:text="${r.protein}">90</td>
+                            <td class="py-1 pr-3 text-right" th:text="${r.carbs}">220</td>
+                            <td class="py-1 pr-3 text-right" th:text="${r.fat}">60</td>
+                            <td class="py-1 pr-3 text-right" th:text="${r.satFat}">18</td>
+                            <td class="py-1 pr-3 text-right" th:text="${r.fiber}">25</td>
+                            <th:block th:if="${hasHealth}">
+                                <td class="py-1 pr-3 text-right" th:text="${r.burned}">2.300</td>
+                                <td class="py-1 text-right" th:text="${r.balance}">−450</td>
+                            </th:block>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </div>
+    </th:block>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{dashboard.trend.title}, body=~{::#dashboard-trend}, href=null, linkText=null)}">
+        <div id="dashboard-trend" class="flex flex-col gap-4">
+            <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                <th:block th:each="g : ${grains}">
+                    <th:block th:if="${window != null}">
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/dashboard(days=${window},metric=${metric},grain=${g.key})}, text=${g.label}, selected=${g.selected}, hxTarget='#dashboard')}">Giorno</a>
+                    </th:block>
+                    <th:block th:if="${window == null}">
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/dashboard(from=${fromIso},to=${toIso},metric=${metric},grain=${g.key})}, text=${g.label}, selected=${g.selected}, hxTarget='#dashboard')}">Giorno</a>
+                    </th:block>
+                </th:block>
+            </div>
+            <div th:each="t, i : ${trends}" class="flex flex-col gap-1">
+                <div class="flex flex-wrap items-baseline justify-between gap-x-3 text-small">
+                    <span class="font-semibold" th:text="${t.title}">Calorie (kcal)</span>
+                    <span class="text-ink-muted dark:text-ink-muted-dark">
+                        <span th:text="#{dashboard.trend.latest}">Ultimo periodo</span>: <span th:text="${t.latest}">1.850 kcal</span>
+                        · <span th:text="#{dashboard.trend.avg}">Media dei precedenti</span>: <span th:text="${t.previous}">1.900 kcal</span>
+                        <span th:if="${t.delta != null}" th:text="'(' + ${t.delta} + ')'">(-3%)</span>
+                    </span>
+                </div>
+                <div th:replace="~{fragments/app/chart :: chart(id=${'trend-chart-' + i.index}, spec=${t.chart}, desc=${t.desc}, list=false)}"></div>
+            </div>
+            <p class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{dashboard.trend.legend}">Legenda.</p>
+        </div>
+    </th:block>
+
+    <div class="grid gap-4 md:grid-cols-2">
+        <th:block th:replace="~{fragments/core/card :: section(title=#{dashboard.split.title}, body=~{::#dashboard-split}, href=null, linkText=null)}">
+            <div id="dashboard-split" class="flex flex-col gap-3">
+                <p th:if="${#lists.isEmpty(split)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{dashboard.tile.noData}">Nessun dato.</p>
+                <div th:each="s : ${split}" class="flex flex-col gap-1">
+                    <div class="flex justify-between text-small"><span th:text="${s.label}">Proteine</span><span th:text="${s.pct}">20%</span></div>
+                    <svg viewBox="0 0 100 4" preserveAspectRatio="none" class="h-2 w-full" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="0" y="0" width="100" height="4" class="fill-raised dark:fill-raised-dark"></rect>
+                        <rect x="0" y="0" height="4" th:attr="width=${s.width}" class="fill-brand dark:fill-brand-dark"></rect>
+                    </svg>
+                </div>
+                <p th:unless="${#lists.isEmpty(split)}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{dashboard.split.note}">Stima.</p>
+            </div>
+        </th:block>
+
+        <th:block th:replace="~{fragments/core/card :: section(title=#{dashboard.foods.title}, body=~{::#dashboard-foods}, href=null, linkText=null)}">
+            <div id="dashboard-foods">
+                <p th:if="${#lists.isEmpty(foods)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{dashboard.tile.noData}">Nessun dato.</p>
+                <ol th:unless="${#lists.isEmpty(foods)}" class="m-0 list-none p-0">
+                    <li th:each="f : ${foods}" class="flex items-center justify-between gap-3 border-b border-line py-2 dark:border-line-dark">
+                        <span class="min-w-0 truncate" th:text="${f.name}">Pasta</span>
+                        <span class="shrink-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{dashboard.foods.row(${f.kcal}, ${f.times})}">2.400 kcal · 8 volte</span>
+                    </li>
+                </ol>
+            </div>
+        </th:block>
+    </div>
+</div>
+
+</body>
+</html>

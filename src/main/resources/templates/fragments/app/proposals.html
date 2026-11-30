@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  «Da confermare» nella pagina Oggi (variabile del model: proposals). Vuoto = un contenitore senza contenuto. I bottoni rispondono senza corpo e con l'evento
+  tracker-changed: questa sezione e il giorno si ricaricano da soli.
+-->
+<div th:fragment="pending" id="today-proposals" th:hx-get="@{/today/proposals}" hx-trigger="tracker-changed from:body, refresh-list from:body" hx-swap="outerHTML">
+    <th:block th:unless="${#lists.isEmpty(proposals)}">
+        <th:block th:replace="~{fragments/core/card :: section(title=#{proposal.pending.title}, body=~{::#today-proposals-body}, href=null, linkText=null)}">
+            <ul id="today-proposals-body" class="m-0 list-none p-0">
+                <li th:each="p : ${proposals}" class="flex flex-wrap items-center gap-3 border-b border-line py-2 dark:border-line-dark">
+                    <div class="flex min-w-0 flex-1 flex-col">
+                        <span class="truncate" th:text="${p.proposal.title}">Yogurt greco</span>
+                        <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
+                              th:text="${p.proposal.kind.name() == 'FOOD'} ? (${p.total != null} ? #{proposal.kind.foodAndLog(${#numbers.formatDecimal(p.total.kcal, 1, 0)})} : #{proposal.kind.food}) : #{proposal.kind.intake(${p.items.size()}, ${#numbers.formatDecimal(p.total.kcal, 1, 0)})}">Nuovo cibo</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button th:replace="~{fragments/core/button :: neutral(type='button', text=#{proposal.dismiss}, hxGet=null, hxPost=@{/proposals/{id}/dismiss(id=${p.proposal.id})}, hxTarget=null, hxSwap='none', extraClass=null, size='sm')}">Scarta</button>
+                        <button th:replace="~{fragments/core/button :: neutral(type='button', text=#{proposal.accept}, hxGet=null, hxPost=@{/proposals/{id}/accept(id=${p.proposal.id})}, hxTarget=null, hxSwap='none', extraClass=null, size='sm')}">Conferma</button>
+                    </div>
+                </li>
+            </ul>
+        </th:block>
+    </th:block>
+</div>
+
+</body>
+</html>

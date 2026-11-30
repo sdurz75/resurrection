@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="${food.name}">Cibo</title>
+</head>
+<body>
+<div layout:fragment="breadcrumbs">
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath='/foods', parentText=#{foods.title}, current=${food.name})}"></nav>
+</div>
+
+<!-- La scheda di un cibo: la foto (o il caricamento), i valori per 100 e il rimando al CRUD per modificarli. Il file passa da IFoods -> IImageStorageService. -->
+<div layout:fragment="content" class="mx-auto flex max-w-2xl flex-col gap-4">
+    <h1 class="m-0 text-2xl md:text-3xl" th:text="${food.name}">Cibo</h1>
+    <th:block th:if="${error}"><p th:replace="~{fragments/core/alert :: error(text=${error})}">Errore.</p></th:block>
+
+    <img th:if="${food.photoFilename != null}" th:src="@{/images/{name}(name=${food.photoFilename})}" th:alt="${food.name}"
+         class="block aspect-square w-full max-w-md rounded-lg object-cover">
+
+    <p class="m-0 text-ink-muted dark:text-ink-muted-dark"
+       th:with="n=${food.per100()}"
+       th:text="#{food.detail.values(${food.unit.symbol()}, ${#numbers.formatDecimal(n.kcal, 1, 0)}, ${#numbers.formatDecimal(n.protein, 1, 1)}, ${#numbers.formatDecimal(n.carbs, 1, 1)}, ${#numbers.formatDecimal(n.fat, 1, 1)})}">per 100 g: 52 kcal</p>
+
+    <form th:action="@{/foods/{id}/photo(id=${food.id})}" method="post" enctype="multipart/form-data" id="food-photo-form" class="flex flex-col gap-3">
+        <span class="font-medium" th:text="${food.photoFilename != null} ? #{food.photo.replace} : #{food.photo.add}">Foto</span>
+        <th:block th:replace="~{fragments/core/image-dropzone :: script}"></th:block>
+        <div th:replace="~{fragments/core/image-dropzone :: fieldCropped(inputId='food-photo', formId='food-photo-form', maxBytes=8388608, maxFiles=1, compact=false, prompt=#{food.photo.prompt}, hint=#{food.photo.hint}, invalidType=#{food.photo.invalidType}, tooLarge=#{food.photo.tooLarge}, tooMany=#{food.photo.tooMany}, removeTitle=#{food.photo.removeFile}, crop='square', cropOutput=null, cropTitle=#{image.crop.title}, cropZoom=#{image.crop.zoom}, cropHint=#{image.crop.hint}, cropApply=#{image.crop.apply}, cropCancel=#{image.crop.cancel})}"></div>
+        <div class="flex flex-wrap gap-2">
+            <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{food.photo.save}, extraClass=null, size=null)}">Salva la foto</button>
+            <a th:replace="~{fragments/core/button :: neutralLink(href=@{/crud/food-catalog}, text=#{foods.manage}, extraClass=null, size=null)}">Valori e porzioni</a>
+        </div>
+    </form>
+
+    <form th:if="${food.photoFilename != null}" th:action="@{/foods/{id}/photo/delete(id=${food.id})}" method="post">
+        <button th:replace="~{fragments/core/button :: danger(type='submit', text=#{food.photo.remove}, hxPost=null, hxDelete=null, hxConfirm=null, hxSwap=null, hxTarget=null, extraClass=null, size=null)}">Togli la foto</button>
+    </form>
+</div>
+</body>
+</html>

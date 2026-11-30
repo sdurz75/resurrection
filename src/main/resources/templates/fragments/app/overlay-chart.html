@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  overlay(card, id): il grafico di BodyController.Card: linea piena della serie principale (asse sinistro) e, se c'e', il confronto (asse destro): barre tenui o
+  linea tratteggiata. Il disegno e' di <hexa-chart> (fragments/app/chart); la spec arriva da OverlayChart.
+-->
+<div th:fragment="overlay(card, id)" class="flex flex-col gap-1">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-3 text-small">
+        <span class="font-semibold" th:text="${card.title}">Peso (kg)</span>
+        <span class="text-ink-muted dark:text-ink-muted-dark" th:text="${card.summary}">da 82 a 81 kg (−1)</span>
+    </div>
+    <div th:replace="~{fragments/app/chart :: chart(id=${id}, spec=${card.chart}, desc=${card.desc}, list=true)}"></div>
+    <p th:if="${card.rightLabel != ''}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.axis.note(${card.leftUnit}, ${card.rightLabel})}">Sinistra, destra.</p>
+    <p th:if="${!card.chart.hasData('main')}" class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{body.noMetric}">Nessun dato.</p>
+</div>
+
+</body>
+</html>

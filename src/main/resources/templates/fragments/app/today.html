@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Il giorno: totali (solo in «Riepilogo») e registrazioni (in entrambe le schede, per correggere subito un errore). Pagina intera (th:replace) e risposta htmx dei POST (variabili del model: date, dateIso, totals, entries, error). -->
+<div th:fragment="day" id="today-day" class="flex flex-col gap-4" th:hx-get="@{/today/day(date=${dateIso},tab=${tab})}" hx-trigger="tracker-changed from:body, refresh-list from:body"
+     hx-swap="outerHTML">
+    <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
+
+    <!-- Scheda «Registra»: una riga di riscontro; le tessere dei totali stanno in «Riepilogo». -->
+    <p th:if="${tab == 'registra'}" class="m-0 text-small text-ink-muted dark:text-ink-muted-dark">
+        <span th:text="#{today.summary.line(${#numbers.formatDecimal(totals.total.kcal, 1, 0)}, ${totals.entries})}">1.234 kcal · 5 registrazioni</span>
+        <a th:href="@{/(tab='riepilogo',date=${isToday} ? null : ${dateIso})}" th:text="#{today.summary.open}">Vedi il riepilogo</a>
+    </p>
+
+    <div th:unless="${tab == 'registra'}" class="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.kcal}, value=${#numbers.formatDecimal(totals.total.kcal, 1, 0)}, hint=#{today.tile.kcal.hint(${totals.entries})}, href=null, tone='default')}"></th:block>
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.protein}, value=|${#numbers.formatDecimal(totals.total.protein, 1, 1)} g|, hint=null, href=null, tone='default')}"></th:block>
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.carbs}, value=|${#numbers.formatDecimal(totals.total.carbs, 1, 1)} g|, hint=${totals.total.fiber != null} ? #{today.tile.carbs.hint(${#numbers.formatDecimal(totals.total.fiber, 1, 1)})} : null, href=null, tone='default')}"></th:block>
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.fat}, value=|${#numbers.formatDecimal(totals.total.fat, 1, 1)} g|, hint=#{today.tile.fat.hint(${#numbers.formatDecimal(totals.total.satFat, 1, 1)})}, href=null, tone='default')}"></th:block>
+    </div>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{today.entries.title}, body=~{::#today-entries}, href=null, linkText=null)}">
+        <div id="today-entries">
+            <p th:if="${#lists.isEmpty(entries)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{today.entries.empty}">Niente.</p>
+            <ul th:unless="${#lists.isEmpty(entries)}" class="m-0 list-none p-0">
+                <li th:each="entry : ${entries}" class="flex items-center gap-3 border-b border-line py-2 dark:border-line-dark">
+                    <img th:if="${entry.foodId != null and photos[entry.foodId] != null}" th:src="@{/images/{name}(name=${photos[entry.foodId]})}" alt="" loading="lazy"
+                         class="size-10 shrink-0 rounded-md object-cover">
+                    <div class="flex min-w-0 flex-1 flex-col">
+                        <span class="truncate" th:text="${entry.foodName}">Cibo</span>
+                        <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
+                              th:text="|${#temporals.format(entry.eatenAt, 'HH:mm')} · ${entry.quantity.stripTrailingZeros().toPlainString()} ${entry.unit.symbol()} · ${#numbers.formatDecimal(entry.nutrients().kcal(), 1, 0)} kcal${entry.mealName != null ? ' · ' + entry.mealName : ''}|">250 g · 412 kcal</span>
+                    </div>
+                    <button th:replace="~{fragments/core/button :: danger(type='button', text=#{today.entry.delete}, hxPost=@{/intake/{id}/delete(id=${entry.id},date=${dateIso},tab=${tab})}, hxDelete=null, hxConfirm=#{today.confirm.delete}, hxSwap='outerHTML', hxTarget='#today-day', extraClass=null, size='sm')}">Elimina</button>
+                </li>
+            </ul>
+        </div>
+    </th:block>
+</div>
+
+</body>
+</html>

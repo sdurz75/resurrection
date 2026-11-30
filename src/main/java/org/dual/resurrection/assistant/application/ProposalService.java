@@ -1,0 +1,163 @@
+package org.dual.resurrection.assistant.application;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import com.trenolab.hexa.core.authz.port.in.IDataScope;
+import org.dual.resurrection.assistant.domain.Proposal;
+import org.dual.resurrection.assistant.domain.ProposalConflictException;
+import org.dual.resurrection.assistant.domain.ProposalItem;
+import org.dual.resurrection.assistant.domain.ProposalKind;
+import org.dual.resurrection.assistant.domain.ProposalLine;
+import org.dual.resurrection.assistant.domain.ProposalNotFoundException;
+import org.dual.resurrection.assistant.domain.ProposalRejectedException;
+import org.dual.resurrection.assistant.domain.ProposalStatus;
+import org.dual.resurrection.assistant.domain.ProposalView;
+import org.dual.resurrection.assistant.port.in.IProposals;
+import org.dual.resurrection.assistant.port.out.IProposalStore;
+import org.dual.resurrection.food.domain.Food;
+import org.dual.resurrection.food.domain.FoodDraft;
+import org.dual.resurrection.food.domain.FoodRejectedException;
+import org.dual.resurrection.food.domain.Nutrients;
+import org.dual.resurrection.food.port.in.IFoods;
+import org.dual.resurrection.intake.domain.IntakeRejectedException;
+import org.dual.resurrection.intake.domain.IntakeSource;
+import org.dual.resurrection.intake.port.in.IIntakeLog;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ProposalService implements IProposals {
+
+    private static final int MAX_LINES = 12;
+    private static final BigDecimal MAX_QUANTITY = new BigDecimal("5000");
+
+    private final IProposalStore store;
+    private final IFoods foods;
+    private final IIntakeLog intake;
+    private final IDataScope scope;
+
+    public ProposalService(IProposalStore store, IFoods foods, IIntakeLog intake, IDataScope scope) {
+        this.store = store;
+        this.foods = foods;
+        this.intake = intake;
+        this.scope = scope;
+    }
+
+    @Override
+    @Transactional
+    public ProposalView propose(ProposalKind kind, String title, Instant eatenAt, List<ProposalLine> lines) {
+        String trimmed = title == null ? "" : title.strip();
+        if (kind == null || trimmed.isEmpty() || lines == null || lines.isEmpty() || lines.size() > MAX_LINES) {
+            throw new ProposalRejectedException("proposal.error.invalid");
+        }
+        for (ProposalLine line : lines) {
+            check(kind, line);
+        }
+        // Il momento si fissa ADESSO se la proposta registra qualcosa: confermata piu' tardi, finisce comunque nel giorno e nell'ora in cui e' nata.
+        boolean logs = kind == ProposalKind.INTAKE || lines.stream().anyMatch(line -> line.quantity() != null);
+        Instant at = eatenAt == null && logs ? Instant.now() : eatenAt;
+        Proposal proposal = store.save(new Proposal(scope.ownerKey(), kind, cut(trimmed, 160), at));
+        List<ProposalItem> items = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            ProposalLine line = lines.get(i);
+            items.add(store.saveItem(new ProposalItem(proposal.getId(), i, new ProposalLine(cut(line.name().strip(), 160), line.foodId(), line.unit(),
+                    line.quantity(), line.per100(), line.source(), line.sourceUrl()))));
+        }
+        return view(proposal, items);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProposalView> pending() {
+        return store.findPending().stream().map(p -> view(p, store.items(p.getId()))).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ProposalView> find(long id) {
+        return store.findById(id).map(p -> view(p, store.items(p.getId())));
+    }
+
+    @Override
+    @Transactional
+    public void accept(long id) {
+        Proposal proposal = store.findById(id).orElseThrow(ProposalNotFoundException::new);
+        if (proposal.getStatus() != ProposalStatus.PENDING || !store.decide(id, ProposalStatus.ACCEPTED)) {
+            alreadyDecided(id, ProposalStatus.ACCEPTED);
+            return;
+        }
+        try {
+            for (ProposalItem item : store.items(id)) {
+                apply(proposal, item);
+            }
+        } catch (FoodRejectedException e) {
+            // La transazione si annulla: anche il passaggio ad ACCEPTED, la proposta resta da decidere.
+            throw new ProposalRejectedException(e.messageKey());
+        } catch (IntakeRejectedException e) {
+            throw new ProposalRejectedException(e.messageKey());
+        }
+    }
+
+    @Override
+    @Transactional
+    public void dismiss(long id) {
+        Proposal proposal = store.findById(id).orElseThrow(ProposalNotFoundException::new);
+        if (proposal.getStatus() != ProposalStatus.PENDING || !store.decide(id, ProposalStatus.DISMISSED)) {
+            alreadyDecided(id, ProposalStatus.DISMISSED);
+        }
+    }
+
+    /** Gia' decisa: la stessa decisione ripetuta non fa nulla; quella opposta e' un conflitto da dire a chi ha cliccato. */
+    private void alreadyDecided(long id, ProposalStatus wanted) {
+        ProposalStatus now = store.findById(id).map(Proposal::getStatus).orElseThrow(ProposalNotFoundException::new);
+        if (now != wanted) {
+            throw new ProposalConflictException(now == ProposalStatus.ACCEPTED ? "proposal.error.alreadyAccepted" : "proposal.error.alreadyDismissed");
+        }
+    }
+
+    private void apply(Proposal proposal, ProposalItem item) {
+        Optional<Food> existing = item.getFoodId() == null ? Optional.empty() : foods.find(item.getFoodId());
+        if (proposal.getKind() == ProposalKind.FOOD) {
+            Food food = existing.orElseGet(() -> foods.save(new FoodDraft(null, item.getName(), item.getUnit(), item.per100(), item.getSource(), item.getSourceUrl())));
+            if (item.getQuantity() != null) {
+                intake.logFood(food.getId(), item.getQuantity(), proposal.getEatenAt(), IntakeSource.CHAT);
+            }
+            return;
+        }
+        if (existing.isPresent()) {
+            intake.logFood(existing.get().getId(), item.getQuantity(), proposal.getEatenAt(), IntakeSource.CHAT);
+        } else {
+            intake.logCustom(item.getName(), item.getQuantity(), item.getUnit(), item.per100(), proposal.getTitle(), proposal.getEatenAt(), IntakeSource.CHAT);
+        }
+    }
+
+    private static void check(ProposalKind kind, ProposalLine line) {
+        boolean nameOk = line.name() != null && !line.name().isBlank();
+        boolean quantityOk = line.quantity() == null ? kind == ProposalKind.FOOD
+                : line.quantity().signum() > 0 && line.quantity().compareTo(MAX_QUANTITY) <= 0;
+        if (!nameOk || line.unit() == null || line.per100() == null || line.source() == null || !quantityOk) {
+            throw new ProposalRejectedException("proposal.error.invalid");
+        }
+        if (!line.per100().isPlausiblePer100()) {
+            throw new ProposalRejectedException("proposal.error.implausible");
+        }
+    }
+
+    private static ProposalView view(Proposal proposal, List<ProposalItem> items) {
+        Nutrients total = null;
+        for (ProposalItem item : items) {
+            Nutrients n = item.forQuantity();
+            if (n != null) {
+                total = total == null ? n : total.plus(n);
+            }
+        }
+        return new ProposalView(proposal, items, total);
+    }
+
+    private static String cut(String text, int max) {
+        return text.length() <= max ? text : text.substring(0, max);
+    }
+}

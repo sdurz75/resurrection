@@ -1,0 +1,36 @@
+/*
+ * Input della build Tailwind (profilo Maven "tailwind"). Il blocco @layer base
+ * e' DUPLICATO in fragments/core/layout.html di hexa-core (<style type="text/tailwindcss">,
+ * usato dal Play CDN in sviluppo): tenerli allineati se cambiano.
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    [x-cloak] { display: none !important; }
+
+    h1 { @apply text-[2em] font-bold my-[0.67em]; }
+    p, dl, pre { @apply my-[1em]; }
+    dd { @apply ml-[40px]; }
+    a { @apply text-brand dark:text-brand-dark underline; }
+    code {
+        @apply bg-surface dark:bg-surface-dark rounded px-[5px] py-[2px] text-[0.9em];
+    }
+
+    button {
+        @apply bg-brand dark:bg-brand-dark text-brand-contrast dark:text-brand-contrast-dark
+               border-0 rounded-md px-4 py-2 cursor-pointer hover:opacity-90;
+    }
+    /* `:where()` vale zero: il selettore ha specificita' 0,0,1 (come il preflight, che batte per ordine) e una utility di classe (0,1,0), per esempio
+       `pl-10`, vince sempre. Con `input[type="search"]` (0,1,1) il padding di base batteva la utility e il testo finiva sotto l'icona. */
+    input:where([type="search"], [type="text"], [type="number"], [type="password"], [type="date"], [type="email"], [type="url"], [type="tel"]), select, textarea {
+        @apply w-full px-3 py-2 border border-line dark:border-line-dark rounded-md
+               bg-canvas dark:bg-canvas-dark text-ink dark:text-ink-dark
+               !text-base; /* 16px: sotto iOS ingrandisce la pagina al focus */
+    }
+    /* Safe-area (notch, barra home): 0 senza viewport-fit=cover; header e barre fisse aggiungono le proprie in alto/in basso. */
+    body { @apply pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]; }
+    textarea { @apply resize-y; }
+    label { @apply block mt-4 mb-2 text-sm text-ink-muted dark:text-ink-muted-dark; }
+}

@@ -1,0 +1,32 @@
+# Andamento, obiettivi e report
+
+## Andamento
+
+La pagina **Andamento** mostra com'è andata in un periodo: gli ultimi **7**, **30** o **90 giorni**, oppure un periodo a scelta (**Periodo**, fino a 366 giorni).
+
+- **Medie**: calorie, proteine, carboidrati, grassi, grassi saturi e fibre (queste solo dove indicate nei cibi) in media **per giorno registrato**. I giorni senza nessuna registrazione non abbassano la media, e **oggi non conta finché è in corso**. Se hai registrato solo oggi, la media è quella di oggi e lo dice.
+- **Giorni registrati** e **serie attuale**: quanti giorni del periodo hai registrato e da quanti giorni di fila lo fai. La serie non si interrompe la mattina: se oggi non hai ancora registrato nulla, si conta da ieri.
+- **Grafico**: un nutriente alla volta, giorno per giorno; si cambia con i pulsanti sopra il grafico. La linea tratteggiata è il tuo obiettivo (per i grassi saturi, il tetto). I giorni senza registrazioni non hanno la barra. Toccando una barra apri quel giorno; sotto il grafico **Mostra i dati** apre la tabella con tutti i valori.
+- **Da dove vengono le calorie**: la quota di proteine, carboidrati e grassi. È una stima (4 kcal per grammo di proteine e carboidrati, 9 per i grassi) e può differire di poco dalle calorie delle etichette.
+- **Cibi con più calorie** nel periodo.
+- **Consumate** e **Bilancio**, se hai importato i dati di Apple Health: vedi [Salute e Apple Health](../01-uso/09-salute-apple-health.md). Nel grafico, il bilancio ha le barre sopra (surplus) o sotto (deficit) la linea dello zero.
+
+## Obiettivi
+
+In **Obiettivi** imposti i tuoi valori giornalieri: calorie, proteine, carboidrati, grassi e il **tetto** dei grassi saturi. Ognuno è facoltativo: lasciando vuoto un campo l'obiettivo si toglie.
+
+Nelle medie dell'Andamento ogni valore con un obiettivo riporta l'obiettivo e lo scarto (per esempio «obiettivo 1.800 · +6%»):
+
+- calorie, carboidrati e grassi sono **in linea** entro il 10% dall'obiettivo;
+- le proteine sono in linea quando raggiungono l'obiettivo;
+- i grassi saturi sono segnalati quando superano il tetto.
+
+## Report
+
+Il **Report** riassume un periodo (di partenza gli ultimi 30 giorni): medie contro obiettivi, ripartizione delle calorie, tabella giorno per giorno e cibi con più calorie. Per averlo in PDF usa **Stampa** del browser e scegli **Salva come PDF**: i comandi della pagina non vengono stampati.
+
+**Scarica CSV** esporta tutte le registrazioni del periodo, una per riga, con data, ora, cibo, pasto, quantità e valori. In italiano il file usa il punto e virgola come separatore e la virgola nei decimali, come se lo aspetta Excel in italiano.
+
+## Dalla chat
+
+Puoi chiedere alla chat «come sto andando questa settimana?» o «com'è andato novembre?»: risponde con gli stessi numeri di questa pagina.

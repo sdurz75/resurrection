@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Due schede (giorni, allenamenti), ciascuna paginata. Pagina intera e risposta htmx dei link di pagina (bersaglio #health-listing, innerHTML). -->
+<div th:fragment="listing" class="flex flex-col gap-4">
+    <th:block th:replace="~{fragments/core/tabs :: list(extraClass=null, body=~{::#health-tabs})}">
+        <th:block id="health-tabs">
+            <a th:replace="~{fragments/core/tabs :: tab(text=#{health.tab.days}, href=@{/health(tab='giorni')}, hxTarget='#health-listing', selected=${tab == 'giorni'}, compact=false)}">Giorni</a>
+            <a th:replace="~{fragments/core/tabs :: tab(text=#{health.tab.workouts}, href=@{/health(tab='allenamenti')}, hxTarget='#health-listing', selected=${tab == 'allenamenti'}, compact=false)}">Allenamenti</a>
+        </th:block>
+    </th:block>
+
+    <th:block th:if="${tab == 'giorni'}">
+    <th:block th:replace="~{fragments/core/card :: section(title=#{health.days.title}, body=~{::#health-days}, href=null, linkText=null)}">
+        <div id="health-days">
+            <p th:if="${#lists.isEmpty(rows)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{health.days.empty}">Nessun dato.</p>
+            <div th:unless="${#lists.isEmpty(rows)}" class="overflow-x-auto">
+                <table class="w-full text-small">
+                    <thead>
+                    <tr class="text-left text-ink-muted dark:text-ink-muted-dark">
+                        <th scope="col" class="py-1 pr-3 font-normal" th:text="#{dashboard.table.day}">Giorno</th>
+                        <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{health.col.active}">Attive</th>
+                        <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{health.col.basal}">A riposo</th>
+                        <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{health.col.total}">Consumate</th>
+                        <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{health.col.steps}">Passi</th>
+                        <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{health.col.weight}">Peso</th>
+                        <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{health.col.sleep}">Sonno</th>
+                        <th scope="col" class="py-1 font-normal" th:text="#{health.col.counts}">Nelle statistiche</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="r : ${rows}" class="border-t border-line dark:border-line-dark">
+                        <td class="py-1 pr-3"><a th:href="@{/(date=${r.date})}" th:text="${r.label}">gio 26 nov</a></td>
+                        <td class="py-1 pr-3 text-right" th:text="${r.active}">450</td>
+                        <td class="py-1 pr-3 text-right" th:text="${r.basal}">1.700</td>
+                        <td class="py-1 pr-3 text-right" th:text="${r.total}">2.150</td>
+                        <td class="py-1 pr-3 text-right" th:text="${r.steps}">8.000</td>
+                        <td class="py-1 pr-3 text-right" th:text="${r.weight}">72,4</td>
+                        <td class="py-1 pr-3 text-right" th:text="${r.sleep}">7 h 12 min</td>
+                        <td class="py-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span th:text="${r.status}">conta</span>
+                                <th:block th:if="${r.hasEnergy and r.counts}">
+                                    <form th:action="@{/health/days/{d}/exclusion(d=${r.date},value='exclude',page=${currentPage})}" method="post">
+                                        <button th:replace="~{fragments/core/button :: neutral(type='submit', text=#{health.action.exclude}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size='sm')}">Escludi</button>
+                                    </form>
+                                </th:block>
+                                <th:block th:if="${r.hasEnergy and !r.counts}">
+                                    <form th:action="@{/health/days/{d}/exclusion(d=${r.date},value='include',page=${currentPage})}" method="post">
+                                        <button th:replace="~{fragments/core/button :: neutral(type='submit', text=#{health.action.include}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size='sm')}">Includi</button>
+                                    </form>
+                                </th:block>
+                                <th:block th:if="${r.manual}">
+                                    <form th:action="@{/health/days/{d}/exclusion(d=${r.date},value='auto',page=${currentPage})}" method="post">
+                                        <button th:replace="~{fragments/core/button :: neutral(type='submit', text=#{health.action.auto}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size='sm')}">Automatico</button>
+                                    </form>
+                                </th:block>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:unless="${#lists.isEmpty(rows)}" class="mb-0 mt-2 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{health.days.note}">kcal; kg.</p>
+            <p th:unless="${#lists.isEmpty(rows)}" class="mb-0 mt-1 text-caption text-ink-muted dark:text-ink-muted-dark"
+               th:text="|#{health.quality.note} ${typicalBasal}|">Giornate parziali.</p>
+            <div th:replace="~{fragments/core/pagination :: nav(${basePath}, '#health-listing', ${currentPage}, ${totalPages}, ${hasPrevious}, ${hasNext}, ${pageNumbers}, null, ${totalElements}, ${pageSize})}"></div>
+        </div>
+    </th:block>
+
+    </th:block>
+    <th:block th:unless="${tab == 'giorni'}">
+    <th:block th:replace="~{fragments/core/card :: section(title=#{health.workouts.title}, body=~{::#health-workouts}, href=null, linkText=null)}">
+        <div id="health-workouts">
+            <p th:if="${#lists.isEmpty(workouts)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{health.workouts.empty}">Nessun allenamento.</p>
+            <ul th:unless="${#lists.isEmpty(workouts)}" class="m-0 list-none p-0">
+                <li th:each="w : ${workouts}" class="flex flex-col border-b border-line py-2 dark:border-line-dark">
+                    <span th:text="${w.name}">Outdoor Walk</span>
+                    <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
+                          th:text="#{health.workouts.row(${w.date}, ${w.minutes}, ${w.kcal}, ${w.effort}, ${w.load})}">gio 26 nov · 34 min · 267 kcal</span>
+                </li>
+            </ul>
+            <p th:unless="${#lists.isEmpty(workouts)}" class="mb-0 mt-2 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{health.workouts.note}">* stimato.</p>
+            <div th:replace="~{fragments/core/pagination :: nav(${basePath}, '#health-listing', ${currentPage}, ${totalPages}, ${hasPrevious}, ${hasNext}, ${pageNumbers}, null, ${totalElements}, ${pageSize})}"></div>
+        </div>
+    </th:block>
+    </th:block>
+</div>
+
+</body>
+</html>

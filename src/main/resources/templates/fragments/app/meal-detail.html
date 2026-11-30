@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Il dettaglio di un pasto: voci, totale, aggiunta di un cibo, registrazione e eliminazione (variabili del model: detail, foodOptions, error). -->
+<div th:fragment="detail" id="meal-detail" class="flex flex-col gap-4">
+    <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{meal.items.title}, body=~{::#meal-items}, href=null, linkText=null)}">
+        <div id="meal-items">
+            <p th:if="${#lists.isEmpty(detail.lines)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{meal.items.empty}">Vuoto.</p>
+            <ul th:unless="${#lists.isEmpty(detail.lines)}" class="m-0 list-none p-0">
+                <li th:each="line : ${detail.lines}" class="flex items-center gap-3 border-b border-line py-2 dark:border-line-dark">
+                    <div class="flex min-w-0 flex-1 flex-col">
+                        <span class="truncate" th:text="${line.food.name}">Cibo</span>
+                        <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
+                              th:text="|${line.item.quantity.stripTrailingZeros().toPlainString()} ${line.food.unit.symbol()} · ${#numbers.formatDecimal(line.nutrients.kcal, 1, 0)} kcal|">100 g · 350 kcal</span>
+                    </div>
+                    <button th:replace="~{fragments/core/button :: danger(type='button', text=#{meal.item.remove}, hxPost=@{/meals/{id}/items/{itemId}/delete(id=${detail.meal.id},itemId=${line.item.id})}, hxDelete=null, hxConfirm=#{meal.confirm.removeItem}, hxSwap='outerHTML', hxTarget='#meal-detail', extraClass=null, size='sm')}">Togli</button>
+                </li>
+            </ul>
+            <p th:unless="${#lists.isEmpty(detail.lines)}" class="mb-0 mt-3 text-small text-ink-muted dark:text-ink-muted-dark"
+               th:text="#{meal.total(${#numbers.formatDecimal(detail.total.kcal, 1, 0)}, ${#numbers.formatDecimal(detail.total.protein, 1, 1)}, ${#numbers.formatDecimal(detail.total.carbs, 1, 1)}, ${#numbers.formatDecimal(detail.total.fat, 1, 1)}, ${#numbers.formatDecimal(detail.total.satFat, 1, 1)})}">Totale</p>
+        </div>
+    </th:block>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{meal.add.title}, body=~{::#meal-add}, href=null, linkText=null)}">
+        <form id="meal-add" th:action="@{/meals/{id}/items(id=${detail.meal.id})}" method="post" th:hx-post="@{/meals/{id}/items(id=${detail.meal.id})}"
+              hx-target="#meal-detail" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
+            <div class="min-w-48 flex-1">
+                <label for="meal-food" class="mt-0" th:text="#{meal.add.food}">Cibo</label>
+                <div class="relative" x-data="pinesSelect" x-bind="root" data-searchable>
+                    <select id="meal-food" name="food" class="sr-only" tabindex="-1" aria-hidden="true" required>
+                        <option th:each="option : ${foodOptions}" th:value="${option.key}" th:text="${option.value}">Cibo</option>
+                    </select>
+                    <div th:replace="~{fragments/core/select :: ui}"></div>
+                </div>
+            </div>
+            <div class="w-40">
+                <label for="meal-quantity" class="mt-0" th:text="#{meal.add.quantity}">Quantità</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#meal-quantity}, clearable=true, title=null)}">
+                    <input type="text" inputmode="decimal" id="meal-quantity" name="quantity" autocomplete="off" required>
+                </th:block>
+            </div>
+            <button th:replace="~{fragments/core/button :: neutral(type='submit', text=#{meal.add.button}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size=null)}">Aggiungi</button>
+        </form>
+    </th:block>
+
+    <div class="flex flex-wrap items-center justify-end gap-2">
+        <form th:action="@{/meals/{id}/delete(id=${detail.meal.id})}" method="post" th:hx-post="@{/meals/{id}/delete(id=${detail.meal.id})}" th:hx-confirm="#{meal.confirm.delete}">
+            <button th:replace="~{fragments/core/button :: danger(type='submit', text=#{meal.delete.button}, hxPost=null, hxDelete=null, hxConfirm=null, hxSwap=null, hxTarget=null, extraClass=null, size=null)}">Elimina pasto</button>
+        </form>
+        <form th:action="@{/intake/meal}" method="post">
+            <input type="hidden" name="mealId" th:value="${detail.meal.id}">
+            <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{meal.log.button}, extraClass=null, size=null)}">Registra ora</button>
+        </form>
+    </div>
+</div>
+
+</body>
+</html>

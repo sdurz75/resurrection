@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/*
+  La parte `tracker-proposal` della chat (TrackerProposalPartType): cosa verra' creato o registrato se la persona conferma. Nessun parametro: legge `part.data`
+  ({id, kind, title, items[{name, unit, quantity, kcal, protein, carbs, fat, satFat, per100, source, sourceUrl}], totalKcal}). I bottoni Conferma/Scarta sono la
+  parte `actions` subito sotto. Larga al massimo quanto la bolla (max-w-full).
+*/-->
+<th:block th:fragment="card">
+    <div th:replace="~{fragments/core/card :: panel(id=null, size='compact', extraClass='flex max-w-full flex-col gap-2', body=~{::#chat-proposal-body})}">
+        <th:block id="chat-proposal-body">
+            <span class="text-meta text-ink-muted dark:text-ink-muted-dark"
+                  th:text="${part.data['kind'] == 'FOOD'} ? #{chat.proposal.kind.food} : #{chat.proposal.kind.intake}">Nuovo cibo da confermare</span>
+            <span class="font-semibold" th:text="${part.data['title']}">Yogurt greco</span>
+            <ul class="m-0 list-none p-0">
+                <li th:each="item : ${part.data['items']}" class="flex flex-col py-1">
+                    <span th:text="${item['quantity'] != null} ? |${item['name']} · ${item['quantity']} ${item['unit']}| : ${item['name']}">Yogurt · 150 g</span>
+                    <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
+                          th:text="${item['per100']} ? #{chat.proposal.per100(${item['unit']}, ${item['kcal']}, ${item['protein']}, ${item['carbs']}, ${item['fat']}, ${item['satFat']})} : #{chat.proposal.values(${item['kcal']}, ${item['protein']}, ${item['carbs']}, ${item['fat']}, ${item['satFat']})}">per 100 g: 97 kcal</span>
+                    <a th:if="${item['sourceUrl'] != null}" th:href="${item['sourceUrl']}" rel="noopener noreferrer" target="_blank" class="text-caption"
+                       th:text="#{chat.proposal.source}">Fonte</a>
+                </li>
+            </ul>
+            <span th:if="${part.data['totalKcal'] != null}" class="text-small" th:text="#{chat.proposal.total(${part.data['totalKcal']})}">Totale 420 kcal</span>
+        </th:block>
+    </div>
+</th:block>
+
+</body>
+</html>

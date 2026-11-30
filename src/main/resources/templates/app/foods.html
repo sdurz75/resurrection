@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="#{foods.title}">Cibi</title>
+</head>
+<body>
+<div layout:fragment="breadcrumbs">
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath=null, parentText=null, current=#{foods.title})}"></nav>
+</div>
+
+<!-- I cibi a schede, con la foto se c'e', cercabili per nome e ordinabili. Valori, porzioni e creazione stanno nel CRUD (/crud/food-catalog); da qui si apre la scheda per la foto. -->
+<div layout:fragment="content" class="flex flex-col gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <h1 class="m-0" th:text="#{foods.title}">Cibi</h1>
+        <a th:replace="~{fragments/core/button :: neutralLink(href=@{/crud/food-catalog}, text=#{foods.manage}, extraClass=null, size=null)}">Valori e porzioni</a>
+    </div>
+    <p class="m-0 hidden text-ink-muted md:block dark:text-ink-muted-dark" th:text="#{foods.intro}">Tocca un cibo per aggiungere o cambiare la foto.</p>
+
+    <form th:action="@{/foods}" method="get" class="flex flex-wrap items-end gap-3">
+        <div class="min-w-48 flex-1">
+            <label for="foods-q" class="mt-0" th:text="#{foods.search.label}">Cerca un cibo</label>
+            <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#foods-q}, clearable=true, title=null)}">
+                <input type="search" id="foods-q" name="q" th:value="${q}" autocomplete="off" maxlength="120">
+            </th:block>
+        </div>
+        <div class="min-w-40">
+            <label for="foods-sort" class="mt-0" th:text="#{foods.sort.label}">Ordina per</label>
+            <div th:replace="~{fragments/core/select :: entries(id='foods-sort', name='sort', options=${sorts}, selected=${sort}, blank=false)}"></div>
+        </div>
+        <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{foods.search.button}, extraClass=null, size=null)}">Cerca</button>
+    </form>
+
+    <p th:if="${#lists.isEmpty(foods)}" class="m-0 text-ink-muted dark:text-ink-muted-dark">
+        <span th:if="${#strings.isEmpty(q)}" th:text="#{today.add.noFoods}">Non hai ancora cibi.</span>
+        <a th:if="${#strings.isEmpty(q)}" th:href="@{/crud/food-catalog}" th:text="#{today.add.createFood}">Crea il primo cibo</a>
+        <span th:unless="${#strings.isEmpty(q)}" th:text="#{foods.noMatch}">Nessun cibo corrisponde alla ricerca.</span>
+    </p>
+    <ul th:unless="${#lists.isEmpty(foods)}" class="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <li th:each="f : ${foods}" class="overflow-hidden rounded-lg border border-line dark:border-line-dark">
+            <a th:href="@{/foods/{id}(id=${f.id})}" class="flex flex-col no-underline">
+                <img th:if="${f.photoFilename != null}" th:src="@{/images/{name}(name=${f.photoFilename})}" th:alt="${f.name}" loading="lazy"
+                     class="block aspect-square w-full object-cover">
+                <span th:unless="${f.photoFilename != null}" th:text="${#strings.substring(f.name, 0, 1)}" aria-hidden="true"
+                      class="flex aspect-square w-full items-center justify-center bg-raised text-3xl text-ink-muted dark:bg-raised-dark dark:text-ink-muted-dark">M</span>
+                <span class="truncate p-2 text-small" th:text="${f.name}">Mela</span>
+                <span class="px-2 pb-2 text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{foods.card.kcal(${#numbers.formatDecimal(f.per100().kcal, 1, 0)})}">52 kcal</span>
+            </a>
+        </li>
+    </ul>
+</div>
+</body>
+</html>

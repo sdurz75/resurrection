@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Il corpo della pagina «Corpo» (pagina intera e risposta htmx dei chip). Variabili: window, windows, metric, kcalParam, kcalLinks, showIntake, showBalance, kcalModes, hasBurned, cardios, cards, cardio, weekly, hasKcal, hasData. -->
+<div th:fragment="panel" id="body-panel" class="flex flex-col gap-4">
+    <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <th:block th:each="w : ${windows}">
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${w.key},metric=${metric},kcal=${kcalParam})}, text=${w.label}, selected=${w.selected}, hxTarget='#body')}">90 giorni</a>
+        </th:block>
+    </div>
+
+    <!-- Voci includibili/escludibili ognuna da sola: apporto, consumo (sovrapposti a peso e giro vita) e bilancio (grafico a parte). -->
+    <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <th:block th:each="k : ${kcalModes}">
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${window},metric=${metric},kcal=${kcalLinks.get(k.key)})}, text=${k.label}, selected=${k.selected}, hxTarget='#body')}">Apporto e consumo</a>
+        </th:block>
+    </div>
+
+    <p th:unless="${hasData}" class="m-0 text-ink-muted dark:text-ink-muted-dark">
+        <span th:text="#{body.noData}">Nessun dato di salute nel periodo.</span>
+        <a th:href="@{/health}" th:text="#{body.import}">Importa da Apple Health</a>
+    </p>
+    <p th:if="${weekly}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.weekly}">Medie di settimana.</p>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{body.body.title}, body=~{::#body-body}, href=null, linkText=null)}">
+        <div id="body-body" class="flex flex-col gap-5">
+            <th:block th:each="c, i : ${cards}">
+                <div th:replace="~{fragments/app/overlay-chart :: overlay(card=${c}, id=${'body-chart-' + i.index})}"></div>
+            </th:block>
+            <p th:if="${hasKcal and showIntake}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.kcal.note}">Barre: apporto.</p>
+            <p th:if="${showBalance}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.balance.note}">Bilancio.</p>
+            <p th:if="${(kcalParam != 'none') and !hasBurned}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.burned.none}">Nessun consumo.</p>
+            <p th:if="${!hasKcal and (showIntake or showBalance)}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.kcal.none}">Nessun apporto registrato.</p>
+        </div>
+    </th:block>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{body.cardio.title}, body=~{::#body-cardio}, href=null, linkText=null)}">
+        <div id="body-cardio" class="flex flex-col gap-3">
+            <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                <th:block th:each="m : ${cardios}">
+                    <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${window},metric=${m.key},kcal=${kcalParam})}, text=${m.label}, selected=${m.selected}, hxTarget='#body')}">FC a riposo</a>
+                </th:block>
+            </div>
+            <div th:replace="~{fragments/app/overlay-chart :: overlay(card=${cardio}, id='body-chart-cardio')}"></div>
+            <p class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.cardio.note}">Linea tratteggiata: peso.</p>
+        </div>
+    </th:block>
+</div>
+
+</body>
+</html>

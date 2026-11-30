@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="${detail.meal.name}">Pasto</title>
+</head>
+<body>
+<div layout:fragment="breadcrumbs">
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath='/meals', parentText=#{meals.title}, current=${detail.meal.name})}"></nav>
+</div>
+
+<div layout:fragment="content" class="flex flex-col gap-4">
+    <h1 class="m-0" th:text="${detail.meal.name}">Pasto</h1>
+    <div th:replace="~{fragments/app/meal-detail :: detail}"></div>
+</div>
+</body>
+</html>

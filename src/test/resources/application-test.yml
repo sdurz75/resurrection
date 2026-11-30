@@ -1,0 +1,13 @@
+# Override di config per `mvn test` (profilo "test", attivato per ogni esecuzione di Surefire dal pom). Il datasource lo imposta hexa-test-support
+# (container PostgreSQL usa-e-getta registrato in META-INF/spring.factories): i test non toccano mai il DB di sviluppo.
+app:
+  secrets:
+    # Niente controllo di scadenza periodico/all'avvio nei @SpringBootTest.
+    expiry-check-enabled: false
+  search:
+    # Nessun EmbeddingModel nei test (sarebbe una chiamata remota): la ricerca semantica e' spenta.
+    enabled: false
+spring:
+  ai:
+    model:
+      embedding: none

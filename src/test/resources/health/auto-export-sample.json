@@ -1,0 +1,40 @@
+{"data": {
+  "metrics": [
+    {"name": "active_energy", "units": "kJ", "data": [
+      {"date": "2026-11-20 08:00:00 +0100", "qty": 418.4, "source": "Watch"},
+      {"date": "2026-11-20 18:00:00 +0100", "qty": 836.8, "source": "Watch"},
+      {"date": "2026-11-21 00:00:00 +0100", "qty": 2092, "source": ""}]},
+    {"name": "basal_energy_burned", "units": "kcal", "data": [
+      {"date": "2026-11-20 00:00:00 +0100", "qty": 1700},
+      {"date": "2026-11-21 00:00:00 +0100", "qty": 1650.5}]},
+    {"name": "step_count", "units": "count", "data": [
+      {"date": "2026-11-20 09:00:00 +0100", "qty": 3000},
+      {"date": "2026-11-20 19:00:00 +0100", "qty": 4500},
+      {"date": "2026-11-21 00:00:00 +0100", "qty": 9100}]},
+    {"name": "weight_body_mass", "units": "lb", "data": [
+      {"date": "2026-11-20 07:00:00 +0100", "qty": 160},
+      {"date": "2026-11-20 21:00:00 +0100", "qty": 158.73}]},
+    {"name": "sleep_analysis", "units": "hr", "data": [
+      {"date": "2026-11-21 00:00:00 +0100", "totalSleep": 7.25, "deep": 1.1, "rem": 1.6, "core": 4.55, "awake": 0.4,
+       "sleepStart": "2026-11-20 23:10:00 +0100", "sleepEnd": "2026-11-21 06:50:00 +0100", "inBed": 0, "asleep": 0}]},
+    {"name": "apple_stand_hour", "units": "count", "data": [
+      {"date": "2026-11-20 00:00:00 +0100", "qty": 14},
+      {"date": "2026-11-21 10:00:00 +0100", "qty": 1},
+      {"date": "2026-11-21 11:00:00 +0100", "qty": 1}]},
+    {"name": "heart_rate", "units": "count/min", "data": [{"date": "2026-11-20 00:00:00 +0100", "Avg": 60, "Max": 120, "Min": 50}]},
+    {"name": "vo2_max", "units": "ml/(kg·min)", "data": [{"date": "2026-11-20 00:00:00 +0100", "qty": 45}]}
+  ],
+  "workouts": [
+    {"id": "W-1", "name": "Traditional Strength Training", "start": "2026-11-20 18:00:00 +0100", "end": "2026-11-20 18:45:00 +0100",
+     "duration": 2700, "activeEnergyBurned": {"qty": 1255.2, "units": "kJ"}, "totalEnergy": {"qty": 400, "units": "kcal"},
+     "avgHeartRate": {"qty": 120, "units": "bpm"}, "maxHeartRate": {"qty": 150, "units": "bpm"},
+     "effortScore": {"qty": 7, "units": "appleEffortScore"}, "estimatedEffortScore": {"qty": 5, "units": "appleEffortScore"},
+     "heartRateData": [{"date": "2026-11-20 18:00:00 +0100", "Avg": 100}, {"date": "2026-11-20 18:01:00 +0100", "Avg": 110}],
+     "metadata": {}, "isIndoor": true, "location": "Indoor"},
+    {"id": "W-2", "name": "Outdoor Walk", "start": "2026-11-21 23:30:00 +0100", "end": "2026-11-22 00:40:00 +0100",
+     "duration": 4200, "activeEnergyBurned": {"qty": 250, "units": "kcal"}, "distance": {"qty": 3, "units": "mi"},
+     "estimatedEffortScore": {"qty": 3, "units": "appleEffortScore"}},
+    {"id": "W-3", "name": "Yoga", "start": "2026-11-21 07:00:00 +0100", "end": "2026-11-21 07:30:00 +0100", "duration": 1800},
+    {"id": "", "name": "Senza id", "start": "2026-11-21 07:00:00 +0100", "end": "2026-11-21 07:30:00 +0100", "duration": 1800}
+  ]
+}}
