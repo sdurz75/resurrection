@@ -1,10 +1,14 @@
 package org.dual.resurrection.meal.adapter.in.web;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import com.trenolab.hexa.core.authz.port.in.RequiresPermission;
 import com.trenolab.hexa.core.kernel.i18n.Messages;
 import org.dual.resurrection.food.domain.Food;
+import org.dual.resurrection.food.domain.FoodPortion;
 import org.dual.resurrection.food.port.in.IFoods;
 import org.dual.resurrection.meal.domain.Meal;
 import org.dual.resurrection.meal.domain.MealRejectedException;
@@ -29,6 +33,9 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RequiresPermission(permission = "tracker:use")
 public class MealController {
 
+    /** Nel select del cibo, {@code p<id>} e' una porzione con nome; un numero solo e' il cibo a peso. */
+    private static final String PORTION_PREFIX = "p";
+    private static final BigDecimal PORTIONS_MAX = new BigDecimal("1000");
     private static final String DETAIL_FRAGMENT = "fragments/app/meal-detail :: detail";
 
     private final IMeals meals;
@@ -73,11 +80,25 @@ public class MealController {
                           @RequestHeader(value = "HX-Request", required = false) String htmx) {
         String error = null;
         try {
-            meals.addItem(id, parseId(food), Decimals.parse(quantity));
+            if (food.strip().startsWith(PORTION_PREFIX)) {
+                addPortion(id, parseId(food.strip().substring(1)), quantity);
+            } else {
+                meals.addItem(id, parseId(food), Decimals.parse(quantity));
+            }
         } catch (MealRejectedException e) {
             error = messages.get(e.messageKey());
         }
         return respond(id, error, model, htmx);
+    }
+
+    /** Una porzione con nome: la quantita' e' il numero di porzioni (vuoto = 1); la voce resta salvata nell'unita' di base del cibo, il calcolo e' del codice. */
+    private void addPortion(long mealId, long portionId, String count) {
+        FoodPortion portion = foods.findPortion(portionId).orElseThrow(() -> new MealRejectedException("meal.error.foodNotFound"));
+        BigDecimal times = count == null || count.isBlank() ? BigDecimal.ONE : Decimals.parse(count);
+        if (times == null || times.signum() <= 0 || times.compareTo(PORTIONS_MAX) > 0) {
+            throw new MealRejectedException("meal.error.quantity");
+        }
+        meals.addItem(mealId, portion.getFoodId(), portion.getAmount().multiply(times).setScale(2, RoundingMode.HALF_UP));
     }
 
     @PostMapping("/meals/{id}/items/{itemId}/delete")
@@ -110,8 +131,17 @@ public class MealController {
             return false;
         }
         Map<String, String> foodOptions = new LinkedHashMap<>();
+        Map<Long, Food> byId = new HashMap<>();
         for (Food food : foods.search("", 200)) {
+            byId.put(food.getId(), food);
             foodOptions.put(String.valueOf(food.getId()), food.getName() + " (" + food.getUnit().symbol() + ")");
+        }
+        for (FoodPortion portion : foods.allPortions()) {
+            Food food = byId.get(portion.getFoodId());
+            if (food != null) {
+                foodOptions.put(PORTION_PREFIX + portion.getId(), food.getName() + " — " + portion.getLabel() + " ("
+                        + portion.getAmount().stripTrailingZeros().toPlainString() + " " + food.getUnit().symbol() + ")");
+            }
         }
         model.addAttribute("detail", detail.get());
         model.addAttribute("foodOptions", foodOptions);

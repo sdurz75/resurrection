@@ -40,6 +40,12 @@
             </th:block>
         </div>
         <div>
+            <label for="goal-fiber" class="mt-0" th:text="#{goal.field.fiber}">Fibre (g al giorno)</label>
+            <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#goal-fiber}, clearable=true, title=null)}">
+                <input type="text" inputmode="decimal" id="goal-fiber" name="fiber" th:value="${fiber}" autocomplete="off">
+            </th:block>
+        </div>
+        <div>
             <label for="goal-satfat" class="mt-0" th:text="#{goal.field.satFatMax}">Grassi saturi: tetto (g al giorno)</label>
             <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#goal-satfat}, clearable=true, title=null)}">
                 <input type="text" inputmode="decimal" id="goal-satfat" name="satFatMax" th:value="${satFatMax}" autocomplete="off">

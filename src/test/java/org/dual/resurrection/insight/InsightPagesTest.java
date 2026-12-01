@@ -64,6 +64,20 @@ class InsightPagesTest {
     }
 
     @Test
+    void theFiberGoalIsSavedShownInTheFormAndOnTheFiberChart() throws Exception {
+        eatYesterday(pasta(), "100");
+        mockMvc.perform(post("/goals").param("fiber", "25")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/dashboard"));
+
+        assertThat(mockMvc.perform(get("/goals")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("name=\"fiber\"", "value=\"25\"");
+        assertThat(mockMvc.perform(get("/dashboard").param("days", "30").param("metric", "fiber")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("\"reference\":{\"value\":25");
+        assertThat(mockMvc.perform(get("/").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("obiettivo 25 g");
+        mockMvc.perform(post("/goals").param("fiber", "abc")).andExpect(status().isOk());
+    }
+
+    @Test
     void theChipsSwapOnlyTheBodyAndTheGoalLineAppearsOnceGoalsAreSet() throws Exception {
         eatYesterday(pasta(), "100");
         mockMvc.perform(post("/goals").param("kcal", "2000").param("protein", "").param("carbs", "").param("fat", "").param("satFatMax", "20"))

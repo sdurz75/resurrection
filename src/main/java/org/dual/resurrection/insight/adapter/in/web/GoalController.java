@@ -29,26 +29,26 @@ public class GoalController {
     @GetMapping("/goals")
     public String page(Model model) {
         GoalTargets t = goals.current();
-        fill(model, plain(t.kcal()), plain(t.protein()), plain(t.carbs()), plain(t.fat()), plain(t.satFatMax()), null);
+        fill(model, plain(t.kcal()), plain(t.protein()), plain(t.carbs()), plain(t.fat()), plain(t.satFatMax()), plain(t.fiber()), null);
         return "app/goals";
     }
 
     @PostMapping("/goals")
     public String save(@RequestParam(defaultValue = "") String kcal, @RequestParam(defaultValue = "") String protein,
                        @RequestParam(defaultValue = "") String carbs, @RequestParam(defaultValue = "") String fat,
-                       @RequestParam(defaultValue = "") String satFatMax, Model model) {
+                       @RequestParam(defaultValue = "") String satFatMax, @RequestParam(defaultValue = "") String fiber, Model model) {
         String error = null;
-        if (unreadable(kcal) || unreadable(protein) || unreadable(carbs) || unreadable(fat) || unreadable(satFatMax)) {
+        if (unreadable(kcal) || unreadable(protein) || unreadable(carbs) || unreadable(fat) || unreadable(satFatMax) || unreadable(fiber)) {
             error = messages.get("goal.error.number");
         } else {
             try {
-                goals.save(new GoalTargets(Decimals.parse(kcal), Decimals.parse(protein), Decimals.parse(carbs), Decimals.parse(fat), Decimals.parse(satFatMax)));
+                goals.save(new GoalTargets(Decimals.parse(kcal), Decimals.parse(protein), Decimals.parse(carbs), Decimals.parse(fat), Decimals.parse(satFatMax), Decimals.parse(fiber)));
                 return "redirect:/dashboard";
             } catch (GoalRejectedException e) {
                 error = messages.get(e.messageKey());
             }
         }
-        fill(model, kcal, protein, carbs, fat, satFatMax, error);
+        fill(model, kcal, protein, carbs, fat, satFatMax, fiber, error);
         return "app/goals";
     }
 
@@ -56,12 +56,13 @@ public class GoalController {
         return !text.isBlank() && Decimals.parse(text) == null;
     }
 
-    private static void fill(Model model, String kcal, String protein, String carbs, String fat, String satFatMax, String error) {
+    private static void fill(Model model, String kcal, String protein, String carbs, String fat, String satFatMax, String fiber, String error) {
         model.addAttribute("kcal", kcal);
         model.addAttribute("protein", protein);
         model.addAttribute("carbs", carbs);
         model.addAttribute("fat", fat);
         model.addAttribute("satFatMax", satFatMax);
+        model.addAttribute("fiber", fiber);
         model.addAttribute("error", error);
     }
 

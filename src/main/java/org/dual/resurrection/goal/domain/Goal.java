@@ -32,6 +32,8 @@ public class Goal {
     @Column(name = "sat_fat_max")
     private BigDecimal satFatMax;
 
+    private BigDecimal fiber;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -48,11 +50,12 @@ public class Goal {
         this.carbs = targets.carbs();
         this.fat = targets.fat();
         this.satFatMax = targets.satFatMax();
+        this.fiber = targets.fiber();
         this.updatedAt = Instant.now();
     }
 
     public GoalTargets targets() {
-        return new GoalTargets(kcal, protein, carbs, fat, satFatMax);
+        return new GoalTargets(kcal, protein, carbs, fat, satFatMax, fiber);
     }
 
     public Long getId() {

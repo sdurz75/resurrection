@@ -284,6 +284,9 @@ public class TrackerChatToolkit implements IChatToolkit {
         if (g.fat() != null) {
             parts.add("fat at most " + plain(g.fat()) + " g");
         }
+        if (g.fiber() != null) {
+            parts.add("fibre " + plain(g.fiber()) + " g");
+        }
         if (g.satFatMax() != null) {
             parts.add("saturated fat at most " + plain(g.satFatMax()) + " g");
         }

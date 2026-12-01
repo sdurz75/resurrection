@@ -51,7 +51,7 @@ class PagesRenderingTests {
     void theSummaryTabHoldsTheTotalsAndNotTheEntryForm() throws Exception {
         String body = mockMvc.perform(get("/").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(body).contains("id=\"today-day\"", "Calorie", "Proteine").doesNotContain("Cosa hai mangiato?");
+        assertThat(body).contains("id=\"today-day\"", "Calorie", "Proteine", "Fibre").doesNotContain("Cosa hai mangiato?");
     }
 
     /** La Home e' mobile-first: il riquadro «Da controllare» del core resta, in fondo alla pagina Oggi. */
@@ -199,6 +199,29 @@ class PagesRenderingTests {
 
         // 80 g di pasta = 280 kcal, 10 ml di olio = 90 kcal: totale 370 in due righe che nominano il pasto
         assertThat(fragment).contains("Pasta", "Olio", "Pasto A", "370", "2 registrazioni");
+    }
+
+    @Test
+    @Transactional
+    void aNamedPortionCanBeAddedToAMeal() throws Exception {
+        Food pane = foods.save(new FoodDraft(null, "Pane", FoodUnit.G, new Nutrients(new BigDecimal("270"), BigDecimal.TEN, new BigDecimal("50"),
+                BigDecimal.ONE, BigDecimal.ZERO), FoodSource.MANUAL, null));
+        var fetta = foods.savePortion(null, pane.getId(), "1 fetta", new BigDecimal("30"));
+        Meal meal = meals.create("Colazione");
+
+        assertThat(mockMvc.perform(get("/meals/" + meal.getId())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("value=\"p" + fetta.getId() + "\"", "Pane — 1 fetta (30 g)");
+
+        // 2 fette = 60 g, salvate nell'unita' di base: 162 kcal
+        String fragment = mockMvc.perform(post("/meals/" + meal.getId() + "/items").header("HX-Request", "true").param("food", "p" + fetta.getId())
+                .param("quantity", "2")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(fragment).contains("Pane", "60 g", "162 kcal");
+
+        // senza numero e' una porzione sola; un numero non positivo e' rifiutato
+        assertThat(mockMvc.perform(post("/meals/" + meal.getId() + "/items").header("HX-Request", "true").param("food", "p" + fetta.getId()))
+                .andReturn().getResponse().getContentAsString()).contains("30 g");
+        assertThat(mockMvc.perform(post("/meals/" + meal.getId() + "/items").header("HX-Request", "true").param("food", "p" + fetta.getId())
+                .param("quantity", "0")).andReturn().getResponse().getContentAsString()).contains("maggiore di zero");
     }
 
     @Test

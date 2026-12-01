@@ -7,7 +7,7 @@ import org.dual.resurrection.goal.domain.GoalTargets;
 /** Il nutriente mostrato dal grafico (una serie alla volta) col suo obiettivo; {@code key} e' il valore del parametro {@code metric}. */
 enum Metric {
     KCAL("kcal", "kcal"), PROTEIN("protein", "g"), CARBS("carbs", "g"), FAT("fat", "g"), SATFAT("satfat", "g"),
-    /** Fibre: dato facoltativo (nullo se nessun cibo del periodo ne ha), senza obiettivo. */
+    /** Fibre: dato facoltativo (nullo se nessun cibo del periodo ne ha), con un obiettivo da raggiungere. */
     FIBER("fiber", "g"),
     /** Calorie consumate (Apple Health): solo con dati di Salute nel periodo. */
     BURNED("burned", "kcal"),
@@ -64,7 +64,7 @@ enum Metric {
             case CARBS -> g.carbs();
             case FAT -> g.fat();
             case SATFAT -> g.satFatMax();
-            case FIBER -> null;
+            case FIBER -> g.fiber();
             case BURNED, BALANCE -> null;
         };
     }

@@ -74,7 +74,7 @@ public class ReportController {
         model.addAttribute("summary", List.of(
                 line(Metric.KCAL, avg, targets.kcal(), locale), line(Metric.PROTEIN, avg, targets.protein(), locale),
                 line(Metric.CARBS, avg, targets.carbs(), locale), line(Metric.FAT, avg, targets.fat(), locale),
-                line(Metric.SATFAT, avg, targets.satFatMax(), locale), line(Metric.FIBER, avg, null, locale)));
+                line(Metric.SATFAT, avg, targets.satFatMax(), locale), line(Metric.FIBER, avg, targets.fiber(), locale)));
         model.addAttribute("energyLines", energy.hasData() ? List.of(
                 new SummaryLine(messages.get("dashboard.metric.burned"), Numbers.kcal(energy.averageExpenditure(), locale) + " kcal",
                         messages.get("dashboard.tile.burnedHint", energy.expenditureDays())),

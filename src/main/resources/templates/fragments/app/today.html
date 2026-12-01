@@ -13,11 +13,12 @@
         <a th:href="@{/(tab='riepilogo',date=${isToday} ? null : ${dateIso})}" th:text="#{today.summary.open}">Vedi il riepilogo</a>
     </p>
 
-    <div th:unless="${tab == 'registra'}" class="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div th:unless="${tab == 'registra'}" class="grid grid-cols-2 gap-3 md:grid-cols-5">
         <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.kcal}, value=${#numbers.formatDecimal(totals.total.kcal, 1, 0)}, hint=#{today.tile.kcal.hint(${totals.entries})}, href=null, tone='default')}"></th:block>
         <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.protein}, value=|${#numbers.formatDecimal(totals.total.protein, 1, 1)} g|, hint=null, href=null, tone='default')}"></th:block>
-        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.carbs}, value=|${#numbers.formatDecimal(totals.total.carbs, 1, 1)} g|, hint=${totals.total.fiber != null} ? #{today.tile.carbs.hint(${#numbers.formatDecimal(totals.total.fiber, 1, 1)})} : null, href=null, tone='default')}"></th:block>
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.carbs}, value=|${#numbers.formatDecimal(totals.total.carbs, 1, 1)} g|, hint=null, href=null, tone='default')}"></th:block>
         <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.fat}, value=|${#numbers.formatDecimal(totals.total.fat, 1, 1)} g|, hint=#{today.tile.fat.hint(${#numbers.formatDecimal(totals.total.satFat, 1, 1)})}, href=null, tone='default')}"></th:block>
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.fiber}, value=${totals.total.fiber != null} ? |${#numbers.formatDecimal(totals.total.fiber, 1, 1)} g| : '—', hint=${fiberGoal != null} ? #{today.tile.fiber.goal(${#numbers.formatDecimal(fiberGoal, 1, 0)})} : #{today.tile.fiber.hint}, href=null, tone='default')}"></th:block>
     </div>
 
     <th:block th:replace="~{fragments/core/card :: section(title=#{today.entries.title}, body=~{::#today-parts}, href=null, linkText=null)}">

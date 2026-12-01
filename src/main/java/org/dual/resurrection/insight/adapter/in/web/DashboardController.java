@@ -262,7 +262,7 @@ public class DashboardController {
         tiles.add(tile("dashboard.metric.carbs", avg == null ? null : avg.carbs(), g.carbs(), Metric.CARBS, null, locale));
         tiles.add(tile("dashboard.metric.fat", avg == null ? null : avg.fat(), g.fat(), Metric.FAT, null, locale));
         tiles.add(tile("dashboard.metric.satfat", avg == null ? null : avg.satFat(), g.satFatMax(), Metric.SATFAT, null, locale));
-        tiles.add(tile("dashboard.metric.fiber", avg == null ? null : avg.fiber(), null, Metric.FIBER, null, locale));
+        tiles.add(tile("dashboard.metric.fiber", avg == null ? null : avg.fiber(), g.fiber(), Metric.FIBER, null, locale));
         tiles.add(new Tile(messages.get("dashboard.tile.logged"), messages.get("dashboard.tile.loggedValue", a.daysLogged(), a.days().size()),
                 messages.get("dashboard.tile.streak", streak), "default"));
         if (energy.hasData()) {

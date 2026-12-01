@@ -18,6 +18,7 @@ import com.trenolab.hexa.core.web.PaginationSupport;
 import org.dual.resurrection.food.domain.Food;
 import org.dual.resurrection.food.domain.FoodPortion;
 import org.dual.resurrection.food.port.in.IFoods;
+import org.dual.resurrection.goal.port.in.IGoals;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.IntakeSource;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
@@ -64,13 +65,15 @@ public class TodayController {
     private final IMeals meals;
     private final ISystemEvents systemEvents;
     private final Messages messages;
+    private final IGoals goals;
 
-    public TodayController(IIntakeLog intake, IFoods foods, IMeals meals, ISystemEvents systemEvents, Messages messages) {
+    public TodayController(IIntakeLog intake, IFoods foods, IMeals meals, ISystemEvents systemEvents, Messages messages, IGoals goals) {
         this.intake = intake;
         this.foods = foods;
         this.meals = meals;
         this.systemEvents = systemEvents;
         this.messages = messages;
+        this.goals = goals;
     }
 
     @GetMapping("/")
@@ -202,6 +205,7 @@ public class TodayController {
         model.addAttribute("nextIso", day.plusDays(1).toString());
         model.addAttribute("hasNext", day.isBefore(today));
         model.addAttribute("totals", intake.totals(day));
+        model.addAttribute("fiberGoal", goals.current().fiber());
         List<org.dual.resurrection.intake.domain.Intake> whole = intake.day(day);
         // le schede laterali: una per parte del giorno, col numero di registrazioni; senza scelta si apre quella dell'ultima registrazione
         Map<String, Integer> counts = new LinkedHashMap<>();
