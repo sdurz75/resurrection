@@ -261,6 +261,7 @@ class PagesRenderingTests {
         }
         String last = mockMvc.perform(get("/today/day").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(last).containsOnlyOnce("aria-current=\"page\"");
+        assertThat(last).contains("Mattina (", "Pranzo (", "Pomeriggio (", "Sera (").contains("role=\"tablist\"");
         assertThat(last.split("Pasta paginata", -1).length - 1).isEqualTo(2);
         String first = mockMvc.perform(get("/today/entries").param("tab", "riepilogo").param("page", "1")).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsString();

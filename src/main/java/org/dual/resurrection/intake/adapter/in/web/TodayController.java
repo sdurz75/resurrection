@@ -47,6 +47,8 @@ public class TodayController {
     private static final String ENTRIES_FRAGMENT = "fragments/app/today :: entriesBody";
     /** Registrazioni per pagina nell'elenco del giorno. */
     static final int PAGE_SIZE = 10;
+    /** Le parti del giorno, in ordine: suffissi delle chiavi {@code today.part.*}. */
+    static final List<String> PARTS = List.of("morning", "lunch", "afternoon", "evening");
     /** Nel select del cibo, {@code p<id>} e' una porzione con nome; un numero solo e' il cibo a peso. */
     static final String PORTION_PREFIX = "p";
     private static final int RECENT_MEALS = 4;
@@ -69,9 +71,9 @@ public class TodayController {
 
     @GetMapping("/")
     public String page(@RequestParam(required = false) String date, @RequestParam(required = false) String tab,
-                       @RequestParam(required = false) Integer page, Model model) {
+                       @RequestParam(required = false) Integer page, @RequestParam(required = false) String part, Model model) {
         String active = TAB_SUMMARY.equals(tab) ? TAB_SUMMARY : TAB_LOG;
-        fillDay(model, parseDate(date), null, active, page);
+        fillDay(model, parseDate(date), null, active, page, part);
         Map<String, String> foodOptions = new LinkedHashMap<>();
         for (Food food : foods.search("", 200)) {
             if (food.isLogByWeight()) {
@@ -111,16 +113,16 @@ public class TodayController {
     /** Il solo fragment del giorno: lo ricarica la pagina Oggi quando altrove cambia qualcosa (evento {@code tracker-changed}). */
     @GetMapping("/today/day")
     public String day(@RequestParam(required = false) String date, @RequestParam(required = false) String tab,
-                      @RequestParam(required = false) Integer page, Model model) {
-        fillDay(model, parseDate(date), null, tab, page);
+                      @RequestParam(required = false) Integer page, @RequestParam(required = false) String part, Model model) {
+        fillDay(model, parseDate(date), null, tab, page, part);
         return DAY_FRAGMENT;
     }
 
     /** Una pagina dell'elenco delle registrazioni del giorno (la richiede la paginazione, che ne sostituisce il contenuto). */
     @GetMapping("/today/entries")
     public String entries(@RequestParam(required = false) String date, @RequestParam(required = false) String tab,
-                          @RequestParam(required = false) Integer page, Model model) {
-        fillDay(model, parseDate(date), null, tab, page);
+                          @RequestParam(required = false) Integer page, @RequestParam(required = false) String part, Model model) {
+        fillDay(model, parseDate(date), null, tab, page, part);
         return ENTRIES_FRAGMENT;
     }
 
@@ -139,7 +141,7 @@ public class TodayController {
         } catch (IntakeRejectedException e) {
             error = messages.get(e.messageKey());
         }
-        return respond(day, error, tab, null, model, htmx);
+        return respond(day, error, tab, null, null, model, htmx);
     }
 
     /** Una porzione con nome: la quantita' e' il numero di porzioni (vuoto = 1); i grammi li calcola il codice. */
@@ -162,26 +164,27 @@ public class TodayController {
         } catch (IntakeRejectedException e) {
             error = messages.get(e.messageKey());
         }
-        return respond(day, error, tab, null, model, htmx);
+        return respond(day, error, tab, null, null, model, htmx);
     }
 
     @PostMapping("/intake/{id}/delete")
     public String delete(@PathVariable long id, @RequestParam(required = false) String date, @RequestParam(required = false) String tab,
-                         @RequestParam(required = false) Integer page, Model model, @RequestHeader(value = "HX-Request", required = false) String htmx) {
+                         @RequestParam(required = false) Integer page, @RequestParam(required = false) String part, Model model,
+                         @RequestHeader(value = "HX-Request", required = false) String htmx) {
         intake.delete(id);
-        return respond(parseDate(date), null, tab, page, model, htmx);
+        return respond(parseDate(date), null, tab, page, part, model, htmx);
     }
 
-    private String respond(LocalDate day, String error, String tab, Integer page, Model model, String htmx) {
+    private String respond(LocalDate day, String error, String tab, Integer page, String part, Model model, String htmx) {
         if (htmx == null) {
             String active = TAB_SUMMARY.equals(tab) ? TAB_SUMMARY : TAB_LOG;
             return "redirect:/?tab=" + active + (day.equals(intake.today()) ? "" : "&date=" + day);
         }
-        fillDay(model, day, error, tab, page);
+        fillDay(model, day, error, tab, page, part);
         return DAY_FRAGMENT;
     }
 
-    private void fillDay(Model model, LocalDate day, String error, String tab, Integer requestedPage) {
+    private void fillDay(Model model, LocalDate day, String error, String tab, Integer requestedPage, String requestedPart) {
         model.addAttribute("tab", TAB_LOG.equals(tab) ? TAB_LOG : TAB_SUMMARY);
         Locale locale = LocaleContextHolder.getLocale();
         LocalDate today = intake.today();
@@ -193,7 +196,20 @@ public class TodayController {
         model.addAttribute("nextIso", day.plusDays(1).toString());
         model.addAttribute("hasNext", day.isBefore(today));
         model.addAttribute("totals", intake.totals(day));
-        List<org.dual.resurrection.intake.domain.Intake> all = intake.day(day);
+        List<org.dual.resurrection.intake.domain.Intake> whole = intake.day(day);
+        // le schede laterali: una per parte del giorno, col numero di registrazioni; senza scelta si apre quella dell'ultima registrazione
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (String key : PARTS) {
+            counts.put(key, 0);
+        }
+        for (org.dual.resurrection.intake.domain.Intake entry : whole) {
+            counts.merge(partOfDay(entry.getEatenAt()), 1, Integer::sum);
+        }
+        String part = requestedPart != null && counts.containsKey(requestedPart) ? requestedPart
+                : whole.isEmpty() ? PARTS.get(0) : partOfDay(whole.get(whole.size() - 1).getEatenAt());
+        model.addAttribute("part", part);
+        model.addAttribute("partTabs", counts);
+        List<org.dual.resurrection.intake.domain.Intake> all = whole.stream().filter(e -> partOfDay(e.getEatenAt()).equals(part)).toList();
         int totalPages = Math.max(1, (all.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         // senza pagina si apre l'ultima (le registrazioni sono in ordine di orario: l'ultima registrata e' la piu' utile e una nuova ci finisce)
         int currentPage = requestedPage == null ? totalPages : Math.min(Math.max(requestedPage, 1), totalPages);
@@ -205,7 +221,7 @@ public class TodayController {
         model.addAttribute("hasPrevious", currentPage > 1);
         model.addAttribute("hasNext", currentPage < totalPages);
         model.addAttribute("pageNumbers", PaginationSupport.window(currentPage, totalPages));
-        model.addAttribute("entriesPath", "/today/entries?date=" + day + "&tab=" + (TAB_LOG.equals(tab) ? TAB_LOG : TAB_SUMMARY));
+        model.addAttribute("entriesPath", "/today/entries?date=" + day + "&tab=" + (TAB_LOG.equals(tab) ? TAB_LOG : TAB_SUMMARY) + "&part=" + part);
         Map<Long, String> photos = new java.util.HashMap<>();
         for (Food food : foods.search("", 200)) {
             if (food.getPhotoFilename() != null) {
@@ -214,6 +230,12 @@ public class TodayController {
         }
         model.addAttribute("photos", photos);
         model.addAttribute("error", error);
+    }
+
+    /** La parte del giorno di un orario (fuso dell'app): mattina fino alle 11, pranzo 11-15, pomeriggio 15-19, sera dalle 19. Suffisso della chiave {@code today.part.*}. */
+    static String partOfDay(Instant eatenAt) {
+        int hour = eatenAt.atZone(ZoneId.systemDefault()).getHour();
+        return hour < 11 ? "morning" : hour < 15 ? "lunch" : hour < 19 ? "afternoon" : "evening";
     }
 
     /** Un giorno passato si registra a mezzogiorno di quel giorno; oggi, adesso (nullo = adesso). */

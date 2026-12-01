@@ -3,7 +3,7 @@
 <body>
 
 <!-- Il giorno: totali (solo in «Riepilogo») e registrazioni (in entrambe le schede, per correggere subito un errore). Pagina intera (th:replace) e risposta htmx dei POST (variabili del model: date, dateIso, totals, entries, error). -->
-<div th:fragment="day" id="today-day" class="flex flex-col gap-4" th:hx-get="@{/today/day(date=${dateIso},tab=${tab},page=${currentPage})}" hx-trigger="tracker-changed from:body, refresh-list from:body"
+<div th:fragment="day" id="today-day" class="flex flex-col gap-4" th:hx-get="@{/today/day(date=${dateIso},tab=${tab},page=${currentPage},part=${part})}" hx-trigger="tracker-changed from:body, refresh-list from:body"
      hx-swap="outerHTML">
     <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
 
@@ -20,8 +20,17 @@
         <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.fat}, value=|${#numbers.formatDecimal(totals.total.fat, 1, 1)} g|, hint=#{today.tile.fat.hint(${#numbers.formatDecimal(totals.total.satFat, 1, 1)})}, href=null, tone='default')}"></th:block>
     </div>
 
-    <th:block th:replace="~{fragments/core/card :: section(title=#{today.entries.title}, body=~{::#today-entries}, href=null, linkText=null)}">
-        <div id="today-entries" th:insert="~{fragments/app/today :: entriesBody}"></div>
+    <th:block th:replace="~{fragments/core/card :: section(title=#{today.entries.title}, body=~{::#today-parts}, href=null, linkText=null)}">
+        <div id="today-parts" class="md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:items-start md:gap-6">
+            <th:block th:replace="~{fragments/core/tabs :: list(extraClass='side mb-4 md:mb-0 md:border-b-0', body=~{::#today-part-tabs})}">
+                <th:block id="today-part-tabs">
+                    <th:block th:each="p : ${partTabs}" th:with="partLabel=#{|today.part.${p.key}|}">
+                        <a th:replace="~{fragments/core/tabs :: tab(text=|${partLabel} (${p.value})|, href=@{/(tab=${tab},date=${isToday} ? null : ${dateIso},part=${p.key})}, hxTarget=null, selected=${p.key == part}, compact=false)}">Mattina</a>
+                    </th:block>
+                </th:block>
+            </th:block>
+            <div id="today-entries" th:insert="~{fragments/app/today :: entriesBody}"></div>
+        </div>
     </th:block>
 </div>
 
@@ -29,7 +38,8 @@
 <th:block th:fragment="entriesBody">
     <p th:if="${#lists.isEmpty(entries)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{today.entries.empty}">Niente.</p>
     <ul th:unless="${#lists.isEmpty(entries)}" class="m-0 list-none p-0">
-        <li th:each="entry : ${entries}" class="flex items-center gap-3 border-b border-line py-2 dark:border-line-dark">
+        <th:block th:each="entry : ${entries}">
+        <li class="flex items-center gap-3 border-b border-line py-2 dark:border-line-dark">
             <img th:if="${entry.foodId != null and photos[entry.foodId] != null}" th:src="@{/images/{name}(name=${photos[entry.foodId]})}" alt="" loading="lazy"
                  class="size-10 shrink-0 rounded-md object-cover">
             <div class="flex min-w-0 flex-1 flex-col">
@@ -37,8 +47,9 @@
                 <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
                       th:text="|${#temporals.format(entry.eatenAt, 'HH:mm')} · ${entry.quantity.stripTrailingZeros().toPlainString()} ${entry.unit.symbol()} · ${#numbers.formatDecimal(entry.nutrients().kcal(), 1, 0)} kcal${entry.mealName != null ? ' · ' + entry.mealName : ''}|">250 g · 412 kcal</span>
             </div>
-            <button th:replace="~{fragments/core/button :: danger(type='button', text=#{today.entry.delete}, hxPost=@{/intake/{id}/delete(id=${entry.id},date=${dateIso},tab=${tab},page=${currentPage})}, hxDelete=null, hxConfirm=#{today.confirm.delete}, hxSwap='outerHTML', hxTarget='#today-day', extraClass=null, size='sm')}">Elimina</button>
+            <button th:replace="~{fragments/core/button :: danger(type='button', text=#{today.entry.delete}, hxPost=@{/intake/{id}/delete(id=${entry.id},date=${dateIso},tab=${tab},page=${currentPage},part=${part})}, hxDelete=null, hxConfirm=#{today.confirm.delete}, hxSwap='outerHTML', hxTarget='#today-day', extraClass=null, size='sm')}">Elimina</button>
         </li>
+        </th:block>
     </ul>
     <div th:replace="~{fragments/core/pagination :: nav(${entriesPath}, '#today-entries', ${currentPage}, ${totalPages}, ${hasPrevious}, ${hasNext}, ${pageNumbers}, null, ${totalElements}, ${pageSize})}"></div>
 </th:block>
