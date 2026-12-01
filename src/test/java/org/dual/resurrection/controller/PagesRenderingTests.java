@@ -92,6 +92,22 @@ class PagesRenderingTests {
 
     @Test
     @Transactional
+    void aMomentOfTheDayCanBeChosenWhenLoggingToday() throws Exception {
+        Food pasta = foods.save(new FoodDraft(null, "Pasta di semola", FoodUnit.G, new Nutrients(new BigDecimal("350"), new BigDecimal("12"),
+                new BigDecimal("72"), new BigDecimal("1.5"), new BigDecimal("0.3")), FoodSource.MANUAL, null));
+
+        // il selettore del momento c'e' solo per oggi (il form dei pasti compare solo con un pasto salvato)
+        String page = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("name=\"when\"", "value=\"now\"");
+        assertThat(page).contains("value=\"now\"").contains("Adesso");
+
+        String fragment = mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", String.valueOf(pasta.getId())).param("quantity", "50")
+                .param("when", "evening")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(fragment).contains("20:00 · 50 g");
+    }
+
+    @Test
+    @Transactional
     void loggingAFoodThroughHtmxUpdatesTheDay() throws Exception {
         Food pasta = foods.save(new FoodDraft(null, "Pasta di semola", FoodUnit.G, new Nutrients(new BigDecimal("350"), new BigDecimal("12"),
                 new BigDecimal("72"), new BigDecimal("1.5"), new BigDecimal("0.3")), FoodSource.MANUAL, null));

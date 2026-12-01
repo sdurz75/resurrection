@@ -51,6 +51,10 @@ public class TodayController {
     static final List<String> PARTS = List.of("morning", "lunch", "afternoon", "evening");
     /** Nel select del cibo, {@code p<id>} e' una porzione con nome; un numero solo e' il cibo a peso. */
     static final String PORTION_PREFIX = "p";
+    /** Il momento scelto per «adesso» (valore del campo {@code when}). */
+    static final String WHEN_NOW = "now";
+    /** L'ora (nel fuso dell'app) a cui si registra una parte del giorno scelta a mano: dentro la sua fascia di {@link #partOfDay}. */
+    private static final Map<String, Integer> PART_HOUR = Map.of("morning", 8, "lunch", 13, "afternoon", 17, "evening", 20);
     private static final int RECENT_MEALS = 4;
     static final String TAB_LOG = "registra";
     static final String TAB_SUMMARY = "riepilogo";
@@ -92,6 +96,7 @@ public class TodayController {
             }
         }
         model.addAttribute("foodOptions", foodOptions);
+        model.addAttribute("whenOptions", whenOptions());
         Map<String, String> mealOptions = new LinkedHashMap<>();
         for (MealSummary summary : meals.list()) {
             mealOptions.put(String.valueOf(summary.meal().getId()), summary.meal().getName());
@@ -128,15 +133,15 @@ public class TodayController {
 
     @PostMapping("/intake")
     public String addFood(@RequestParam(defaultValue = "") String food, @RequestParam(defaultValue = "") String quantity,
-                          @RequestParam(required = false) String date, @RequestParam(required = false) String tab, Model model,
-                          @RequestHeader(value = "HX-Request", required = false) String htmx) {
+                          @RequestParam(required = false) String date, @RequestParam(required = false) String tab,
+                          @RequestParam(required = false) String when, Model model, @RequestHeader(value = "HX-Request", required = false) String htmx) {
         LocalDate day = parseDate(date);
         String error = null;
         try {
             if (food.strip().startsWith(PORTION_PREFIX)) {
-                logPortion(parseId(food.strip().substring(1)), quantity, day);
+                logPortion(parseId(food.strip().substring(1)), quantity, eatenAt(day, when));
             } else {
-                intake.logFood(parseId(food), Decimals.parse(quantity), atNoonIfPast(day), IntakeSource.UI);
+                intake.logFood(parseId(food), Decimals.parse(quantity), eatenAt(day, when), IntakeSource.UI);
             }
         } catch (IntakeRejectedException e) {
             error = messages.get(e.messageKey());
@@ -145,22 +150,23 @@ public class TodayController {
     }
 
     /** Una porzione con nome: la quantita' e' il numero di porzioni (vuoto = 1); i grammi li calcola il codice. */
-    private void logPortion(long portionId, String count, LocalDate day) {
+    private void logPortion(long portionId, String count, Instant eatenAt) {
         FoodPortion portion = foods.findPortion(portionId).orElseThrow(() -> new IntakeRejectedException("intake.error.foodNotFound"));
         BigDecimal times = count == null || count.isBlank() ? BigDecimal.ONE : Decimals.parse(count);
         if (times == null || times.signum() <= 0 || times.compareTo(new BigDecimal("1000")) > 0) {
             throw new IntakeRejectedException("intake.error.quantity");
         }
-        intake.logFood(portion.getFoodId(), portion.getAmount().multiply(times).setScale(2, RoundingMode.HALF_UP), atNoonIfPast(day), IntakeSource.UI);
+        intake.logFood(portion.getFoodId(), portion.getAmount().multiply(times).setScale(2, RoundingMode.HALF_UP), eatenAt, IntakeSource.UI);
     }
 
     @PostMapping("/intake/meal")
     public String addMeal(@RequestParam long mealId, @RequestParam(defaultValue = "") String multiplier, @RequestParam(required = false) String date,
-                          @RequestParam(required = false) String tab, Model model, @RequestHeader(value = "HX-Request", required = false) String htmx) {
+                          @RequestParam(required = false) String tab, @RequestParam(required = false) String when, Model model,
+                          @RequestHeader(value = "HX-Request", required = false) String htmx) {
         LocalDate day = parseDate(date);
         String error = null;
         try {
-            intake.logMeal(mealId, multiplier.isBlank() ? BigDecimal.ONE : Decimals.parse(multiplier), atNoonIfPast(day), IntakeSource.UI);
+            intake.logMeal(mealId, multiplier.isBlank() ? BigDecimal.ONE : Decimals.parse(multiplier), eatenAt(day, when), IntakeSource.UI);
         } catch (IntakeRejectedException e) {
             error = messages.get(e.messageKey());
         }
@@ -236,6 +242,25 @@ public class TodayController {
     static String partOfDay(Instant eatenAt) {
         int hour = eatenAt.atZone(ZoneId.systemDefault()).getHour();
         return hour < 11 ? "morning" : hour < 15 ? "lunch" : hour < 19 ? "afternoon" : "evening";
+    }
+
+    /** Le scelte del momento per registrare oggi: «adesso» e le parti del giorno, esclusa quella in corso (che e' gia' «adesso»). */
+    private Map<String, String> whenOptions() {
+        String current = partOfDay(Instant.now());
+        Map<String, String> options = new LinkedHashMap<>();
+        options.put(WHEN_NOW, messages.get("today.when.now"));
+        for (String key : PARTS) {
+            if (!key.equals(current)) {
+                options.put(key, messages.get("today.part." + key));
+            }
+        }
+        return options;
+    }
+
+    /** Quando si e' mangiato: un giorno passato a mezzogiorno; oggi, {@code when} = una parte del giorno (anche futura) o adesso (assente/sconosciuto, nullo). */
+    private Instant eatenAt(LocalDate day, String when) {
+        Integer hour = day.equals(intake.today()) && when != null ? PART_HOUR.get(when.strip()) : null;
+        return hour == null ? atNoonIfPast(day) : day.atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant();
     }
 
     /** Un giorno passato si registra a mezzogiorno di quel giorno; oggi, adesso (nullo = adesso). */

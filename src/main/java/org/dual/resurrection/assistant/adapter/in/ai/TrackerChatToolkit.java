@@ -293,7 +293,7 @@ public class TrackerChatToolkit implements IChatToolkit {
                           @ToolParam(description = "A portion id (portion #n from findFoods)", required = false) Long portionId,
                           @ToolParam(description = "How many portions; default 1", required = false) Double portionCount,
                           @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
-                          @ToolParam(description = "Local time HH:mm; empty = now (or noon on another day)", required = false) String time,
+                          @ToolParam(description = "When: now, morning, lunch, afternoon or evening (no exact time needed; today also a later part), or HH:mm; empty = now (or noon on another day)", required = false) String time,
                           ToolContext toolContext) {
         Map<String, Object> context = context(toolContext);
         if (restricted(context)) {
@@ -325,7 +325,7 @@ public class TrackerChatToolkit implements IChatToolkit {
     public String logMeal(@ToolParam(description = "The meal id (meal #n from listMeals)") Long mealId,
                           @ToolParam(description = "Scale, default 1", required = false) Double multiplier,
                           @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
-                          @ToolParam(description = "Local time HH:mm; empty = now (or noon on another day)", required = false) String time,
+                          @ToolParam(description = "When: now, morning, lunch, afternoon or evening (no exact time needed; today also a later part), or HH:mm; empty = now (or noon on another day)", required = false) String time,
                           ToolContext toolContext) {
         Map<String, Object> context = context(toolContext);
         if (restricted(context)) {
@@ -371,7 +371,7 @@ public class TrackerChatToolkit implements IChatToolkit {
                               @ToolParam(description = "The web page the values come from", required = false) String sourceUrl,
                               @ToolParam(description = "Also log this quantity (g/ml) on confirmation", required = false) Double logQuantity,
                               @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
-                              @ToolParam(description = "Local time HH:mm; empty = now", required = false) String time,
+                              @ToolParam(description = "When: now, morning, lunch, afternoon or evening (no exact time needed; today also a later part), or HH:mm; empty = now", required = false) String time,
                               ToolContext toolContext) {
         Map<String, Object> context = context(toolContext);
         try {
@@ -402,7 +402,7 @@ public class TrackerChatToolkit implements IChatToolkit {
                                      @ToolParam(description = "Also log this quantity (g/ml) on confirmation", required = false) Double logQuantity,
                                      @ToolParam(description = "Which attached image, 1 = first; default the last", required = false) Integer imageNumber,
                                      @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
-                                     @ToolParam(description = "Local time HH:mm; empty = now", required = false) String time,
+                                     @ToolParam(description = "When: now, morning, lunch, afternoon or evening (no exact time needed; today also a later part), or HH:mm; empty = now", required = false) String time,
                                      ToolContext toolContext) {
         Map<String, Object> context = context(toolContext);
         try {
@@ -437,7 +437,7 @@ public class TrackerChatToolkit implements IChatToolkit {
                                         String description,
                                         @ToolParam(description = "Which attached image, 1 = first; default the last", required = false) Integer imageNumber,
                                         @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
-                                        @ToolParam(description = "Local time HH:mm; empty = now", required = false) String time,
+                                        @ToolParam(description = "When: now, morning, lunch, afternoon or evening (no exact time needed; today also a later part), or HH:mm; empty = now", required = false) String time,
                                         ToolContext toolContext) {
         Map<String, Object> context = context(toolContext);
         try {

@@ -60,6 +60,15 @@
                         <input type="text" inputmode="decimal" id="intake-quantity" name="quantity" autocomplete="off">
                     </th:block>
                 </div>
+                <div th:if="${isToday}" class="w-40">
+                    <label for="intake-when" class="mt-0" th:text="#{today.when.label}">Quando</label>
+                    <div class="relative" x-data="pinesSelect" x-bind="root">
+                        <select id="intake-when" name="when" class="sr-only" tabindex="-1" aria-hidden="true">
+                            <option th:each="option : ${whenOptions}" th:value="${option.key}" th:text="${option.value}">Adesso</option>
+                        </select>
+                        <div th:replace="~{fragments/core/select :: ui}"></div>
+                    </div>
+                </div>
                 <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)}">Aggiungi</button>
             </form>
         </div>
@@ -91,6 +100,15 @@
                     <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#intake-multiplier}, clearable=true, title=null)}">
                         <input type="text" inputmode="decimal" id="intake-multiplier" name="multiplier" placeholder="1" autocomplete="off">
                     </th:block>
+                </div>
+                <div th:if="${isToday}" class="w-40">
+                    <label for="intake-meal-when" class="mt-0" th:text="#{today.when.label}">Quando</label>
+                    <div class="relative" x-data="pinesSelect" x-bind="root">
+                        <select id="intake-meal-when" name="when" class="sr-only" tabindex="-1" aria-hidden="true">
+                            <option th:each="option : ${whenOptions}" th:value="${option.key}" th:text="${option.value}">Adesso</option>
+                        </select>
+                        <div th:replace="~{fragments/core/select :: ui}"></div>
+                    </div>
                 </div>
                 <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)}">Registra</button>
             </form>

@@ -29,6 +29,14 @@ class TurnMomentTest {
     }
 
     @Test
+    void partsOfTheDayStandInForAnExactTime() {
+        assertThat(TurnMoment.resolve("today", "now", TODAY, ROME, NOW)).isNull();
+        assertThat(TurnMoment.resolve("today", "Lunch", TODAY, ROME, NOW)).isEqualTo(TODAY.atTime(13, 0).atZone(ROME).toInstant());
+        assertThat(TurnMoment.resolve(null, "evening", TODAY, ROME, NOW)).isEqualTo(TODAY.atTime(20, 0).atZone(ROME).toInstant());
+        assertThat(TurnMoment.resolve("yesterday", "morning", TODAY, ROME, NOW)).isEqualTo(TODAY.minusDays(1).atTime(8, 0).atZone(ROME).toInstant());
+    }
+
+    @Test
     void futureAndMalformedMomentsAreRefused() {
         assertThatThrownBy(() -> TurnMoment.resolve("2026-11-27", null, TODAY, ROME, NOW)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> TurnMoment.resolve("today", "21:00", TODAY, ROME, NOW)).isInstanceOf(IllegalArgumentException.class);
