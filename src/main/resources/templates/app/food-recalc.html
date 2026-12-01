@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="#{intake.recalc.title}">Ricalcola i consumi</title>
+</head>
+<body>
+<div layout:fragment="breadcrumbs">
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath=|/foods/${food.id}|, parentText=${food.name}, current=#{intake.recalc.title})}"></nav>
+</div>
+
+<!-- Ricalcolo dei consumi di un cibo dai valori attuali: scelta del giorno, ANTEPRIMA, poi applicazione esplicita (POST). I consumi sono uno snapshot. -->
+<div layout:fragment="content" class="mx-auto flex max-w-2xl flex-col gap-4">
+    <h1 class="m-0 text-2xl md:text-3xl" th:text="#{intake.recalc.heading(${food.name})}">Ricalcola i consumi</h1>
+    <p class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{intake.recalc.help}">Spiegazione.</p>
+
+    <th:block th:if="${error}"><p th:replace="~{fragments/core/alert :: error(text=${error})}">Errore.</p></th:block>
+    <p th:if="${done != null}" role="status" class="m-0 font-medium" th:text="#{intake.recalc.done(${done})}">Fatto.</p>
+
+    <form th:action="@{/foods/{id}/recalculate(id=${food.id})}" method="get" class="flex flex-wrap items-end gap-3">
+        <div class="w-44">
+            <label for="recalc-from" class="mt-0" th:text="#{intake.recalc.from}">Dal giorno</label>
+            <div class="relative" x-data="dateCalendar" x-bind="root">
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#recalc-from}, clearable=false, title=null)}">
+                    <input type="date" id="recalc-from" name="from" th:value="${fromIso}" th:max="${todayIso}" required>
+                </th:block>
+                <th:block th:replace="~{fragments/core/date-field :: ui(size=null)}"></th:block>
+            </div>
+        </div>
+        <button th:replace="~{fragments/core/button :: neutral(type='submit', text=#{intake.recalc.preview}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size=null)}">Anteprima</button>
+    </form>
+
+    <section th:if="${preview != null}" class="flex flex-col gap-3" aria-labelledby="recalc-preview-title">
+        <h2 id="recalc-preview-title" class="m-0 text-lg" th:text="#{intake.recalc.preview.title}">Anteprima</h2>
+        <ul class="m-0 flex list-none flex-col gap-1 p-0">
+            <li th:text="#{intake.recalc.changed(${preview.changed})}">3 consumi cambiano</li>
+            <li th:text="#{intake.recalc.unchanged(${preview.unchanged})}">1 consumo già uguale</li>
+            <li th:if="${preview.skippedUnit > 0}" class="text-ink-muted dark:text-ink-muted-dark" th:text="#{intake.recalc.skipped(${preview.skippedUnit})}">1 saltato</li>
+            <li th:if="${preview.hasChanges()}" class="font-medium"
+                th:text="#{intake.recalc.delta(${#numbers.formatDecimal(preview.delta.kcal, 1, 0)}, ${#numbers.formatDecimal(preview.delta.protein, 1, 1)}, ${#numbers.formatDecimal(preview.delta.carbs, 1, 1)}, ${#numbers.formatDecimal(preview.delta.fat, 1, 1)})}">Differenza</li>
+        </ul>
+        <p th:unless="${preview.hasChanges()}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{intake.recalc.nothing}">Niente da aggiornare.</p>
+        <form th:if="${preview.hasChanges()}" th:action="@{/foods/{id}/recalculate(id=${food.id})}" method="post" class="flex flex-wrap gap-2">
+            <input type="hidden" name="from" th:value="${fromIso}">
+            <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{intake.recalc.apply(${preview.changed})}, extraClass=null, size=null)}">Applica</button>
+            <a th:replace="~{fragments/core/button :: neutralLink(href=@{/foods/{id}(id=${food.id})}, text=#{intake.recalc.back}, extraClass=null, size=null)}">Indietro</a>
+        </form>
+    </section>
+</div>
+</body>
+</html>

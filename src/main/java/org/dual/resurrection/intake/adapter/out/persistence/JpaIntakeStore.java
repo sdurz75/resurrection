@@ -44,6 +44,11 @@ class JpaIntakeStore implements IIntakeStore {
     }
 
     @Override
+    public List<Intake> findByFoodSince(long foodId, LocalDate from) {
+        return repository.findByFoodSince(foodId, from, owner());
+    }
+
+    @Override
     public void delete(Intake intake) {
         repository.delete(intake);
     }

@@ -18,6 +18,9 @@ public interface IIntakeStore {
 
     Optional<Intake> findById(long id);
 
+    /** I consumi collegati a un cibo ({@code food_id}) dal giorno {@code from} in poi, in ordine di data. */
+    List<Intake> findByFoodSince(long foodId, LocalDate from);
+
     void delete(Intake intake);
 
     /** I totali per giorno nel periodo, SOLO dei giorni con registrazioni, in ordine di data. */

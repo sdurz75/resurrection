@@ -64,6 +64,11 @@ class IntakeAnalysisServiceTest {
         }
 
         @Override
+        public List<Intake> findByFoodSince(long foodId, LocalDate from) {
+            return List.of();
+        }
+
+        @Override
         public Optional<Intake> findById(long id) {
             return Optional.empty();
         }

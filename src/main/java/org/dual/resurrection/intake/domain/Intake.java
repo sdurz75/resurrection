@@ -103,6 +103,16 @@ public class Intake {
         this.createdAt = Instant.now();
     }
 
+    /** Riscrive i nutrienti con quelli ricalcolati dal cibo (quantita', data, pasto e fonte non cambiano). */
+    public void recalculate(Nutrients nutrients) {
+        this.kcal = nutrients.kcal();
+        this.protein = nutrients.protein();
+        this.carbs = nutrients.carbs();
+        this.fat = nutrients.fat();
+        this.satFat = nutrients.satFat();
+        this.fiber = nutrients.fiber();
+    }
+
     public Nutrients nutrients() {
         return new Nutrients(kcal, protein, carbs, fat, satFat, fiber);
     }

@@ -37,6 +37,12 @@ public record Nutrients(BigDecimal kcal, BigDecimal protein, BigDecimal carbs, B
         return new Nutrients(kcal.add(other.kcal), protein.add(other.protein), carbs.add(other.carbs), fat.add(other.fat), satFat.add(other.satFat), sum(fiber, other.fiber));
     }
 
+    /** La differenza {@code this - other} (puo' essere negativa): le fibre non note contano zero, ma se lo sono entrambe resta non noto. */
+    public Nutrients minus(Nutrients other) {
+        BigDecimal fiberDelta = fiber == null && other.fiber == null ? null : (fiber == null ? BigDecimal.ZERO : fiber).subtract(other.fiber == null ? BigDecimal.ZERO : other.fiber);
+        return new Nutrients(kcal.subtract(other.kcal), protein.subtract(other.protein), carbs.subtract(other.carbs), fat.subtract(other.fat), satFat.subtract(other.satFat), fiberDelta);
+    }
+
     /** Vero se un valore e' negativo oppure i grassi saturi superano i grassi. */
     public boolean isInvalid() {
         return kcal.signum() < 0 || protein.signum() < 0 || carbs.signum() < 0 || fat.signum() < 0 || satFat.signum() < 0 || (fiber != null && fiber.signum() < 0) || satFat.compareTo(fat) > 0;

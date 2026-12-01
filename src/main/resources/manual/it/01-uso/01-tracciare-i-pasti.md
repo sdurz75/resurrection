@@ -33,7 +33,7 @@ In **Cibi** c'è la tua anagrafica. Per ogni cibo indichi:
 
 Sotto i cibi ci sono le **porzioni**, per esempio «1 fetta = 30 g»: il nome e la quantità nell'unità del cibo. Si usano in Oggi e dalla chat.
 
-Modificare o eliminare un cibo non cambia le registrazioni già fatte: ogni registrazione conserva i valori del momento in cui l'hai inserita. Un cibo usato in un pasto non si può eliminare finché non lo togli dal pasto.
+Modificare o eliminare un cibo non cambia le registrazioni già fatte: ogni registrazione conserva i valori del momento in cui l'hai inserita. Se hai corretto i valori di un cibo e vuoi aggiornare anche il passato, apri il cibo da **Cibi** e scegli **Ricalcola i consumi**: indichi da che giorno in poi, vedi l'anteprima (quanti consumi cambiano e di quanto variano i totali) e poi confermi. Quantità, data e pasto non cambiano; i consumi inseriti a mano non si toccano. Un cibo usato in un pasto non si può eliminare finché non lo togli dal pasto.
 
 ## Pasti
 

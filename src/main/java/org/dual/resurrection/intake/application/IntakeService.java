@@ -16,6 +16,7 @@ import org.dual.resurrection.intake.domain.DayTotals;
 import org.dual.resurrection.intake.domain.Intake;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.IntakeSource;
+import org.dual.resurrection.intake.domain.RecalcPreview;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
 import org.dual.resurrection.intake.port.out.IIntakeStore;
 import org.dual.resurrection.meal.domain.MealDetail;
@@ -126,6 +127,55 @@ public class IntakeService implements IIntakeLog {
     @Transactional
     public void delete(long intakeId) {
         store.findById(intakeId).ifPresent(store::delete);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RecalcPreview previewRecalculation(long foodId, LocalDate from) {
+        return recalc(foodId, from, false);
+    }
+
+    @Override
+    @Transactional
+    public RecalcPreview recalculate(long foodId, LocalDate from) {
+        return recalc(foodId, from, true);
+    }
+
+    /** Un solo criterio per anteprima e applicazione, cosi' il numero mostrato e' quello che poi si scrive. */
+    private RecalcPreview recalc(long foodId, LocalDate from, boolean apply) {
+        if (from == null) {
+            throw new IntakeRejectedException("intake.error.recalcDate");
+        }
+        Food food = foods.find(foodId).orElseThrow(() -> new IntakeRejectedException("intake.error.foodNotFound"));
+        int changed = 0;
+        int unchanged = 0;
+        int skipped = 0;
+        Nutrients delta = Nutrients.ZERO;
+        for (Intake entry : store.findByFoodSince(foodId, from)) {
+            if (entry.getUnit() != food.getUnit()) {
+                skipped++;
+                continue;
+            }
+            Nutrients fresh = food.forQuantity(entry.getQuantity());
+            Nutrients old = entry.nutrients();
+            if (same(fresh, old)) {
+                unchanged++;
+                continue;
+            }
+            changed++;
+            delta = delta.plus(fresh.minus(old));
+            if (apply) {
+                entry.recalculate(fresh);
+                store.save(entry);
+            }
+        }
+        return new RecalcPreview(changed, unchanged, skipped, delta);
+    }
+
+    private static boolean same(Nutrients a, Nutrients b) {
+        boolean fiber = a.fiber() == null ? b.fiber() == null : b.fiber() != null && a.fiber().compareTo(b.fiber()) == 0;
+        return fiber && a.kcal().compareTo(b.kcal()) == 0 && a.protein().compareTo(b.protein()) == 0 && a.carbs().compareTo(b.carbs()) == 0
+                && a.fat().compareTo(b.fat()) == 0 && a.satFat().compareTo(b.satFat()) == 0;
     }
 
     private LocalDate localDate(Instant at) {

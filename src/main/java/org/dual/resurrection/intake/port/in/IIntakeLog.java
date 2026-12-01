@@ -9,6 +9,7 @@ import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.intake.domain.DayTotals;
 import org.dual.resurrection.intake.domain.Intake;
 import org.dual.resurrection.intake.domain.IntakeSource;
+import org.dual.resurrection.intake.domain.RecalcPreview;
 
 /**
  * Il registro dei consumi della persona corrente: l'UNICA porta con cui pagina e chat scrivono e leggono i pasti, cosi' la base dati e' la stessa. Il
@@ -42,4 +43,13 @@ public interface IIntakeLog {
 
     /** Elimina un consumo; un id inesistente (o altrui) e' un no-op. */
     void delete(long intakeId);
+
+    /**
+     * Anteprima del ricalcolo dei consumi di un cibo dal giorno {@code from} in poi coi valori ATTUALI del cibo: non scrive nulla. I consumi liberi o con
+     * un'unita' diversa da quella del cibo non si ricalcolano e sono contati a parte.
+     */
+    RecalcPreview previewRecalculation(long foodId, LocalDate from);
+
+    /** Applica il ricalcolo (stesso criterio dell'anteprima) e restituisce l'esito. Registra solo i nutrienti: quantita', data e pasto non cambiano. */
+    RecalcPreview recalculate(long foodId, LocalDate from);
 }

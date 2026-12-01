@@ -21,6 +21,8 @@
        th:with="n=${food.per100()}"
        th:text="#{food.detail.values(${food.unit.symbol()}, ${#numbers.formatDecimal(n.kcal, 1, 0)}, ${#numbers.formatDecimal(n.protein, 1, 1)}, ${#numbers.formatDecimal(n.carbs, 1, 1)}, ${#numbers.formatDecimal(n.fat, 1, 1)})}">per 100 g: 52 kcal</p>
 
+    <a th:replace="~{fragments/core/button :: neutralLink(href=@{/foods/{id}/recalculate(id=${food.id})}, text=#{intake.recalc.link}, extraClass=null, size=null)}">Ricalcola i consumi</a>
+
     <form th:action="@{/foods/{id}/photo(id=${food.id})}" method="post" enctype="multipart/form-data" id="food-photo-form" class="flex flex-col gap-3">
         <span class="font-medium" th:text="${food.photoFilename != null} ? #{food.photo.replace} : #{food.photo.add}">Foto</span>
         <th:block th:replace="~{fragments/core/image-dropzone :: script}"></th:block>
