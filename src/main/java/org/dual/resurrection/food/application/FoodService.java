@@ -167,10 +167,16 @@ public class FoodService implements IFoods {
         if (amount == null || amount.signum() <= 0) {
             throw new FoodRejectedException("food.portion.error.amount");
         }
+        boolean duplicate = store.portions(food.getId()).stream()
+                .anyMatch(other -> !java.util.Objects.equals(other.getId(), id) && other.getLabel().equalsIgnoreCase(trimmed));
+        if (duplicate) {
+            throw new FoodRejectedException("food.portion.error.duplicate");
+        }
         if (id == null) {
             return store.savePortion(new FoodPortion(food.getId(), trimmed, amount));
         }
         FoodPortion portion = store.findPortion(id).orElseThrow(() -> new FoodRejectedException("food.error.notFound"));
+        portion.moveTo(food.getId());
         portion.update(trimmed, amount);
         return store.savePortion(portion);
     }

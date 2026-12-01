@@ -34,6 +34,11 @@ public class FoodPortion {
         update(label, amount);
     }
 
+    /** Sposta la porzione su un altro cibo. */
+    public void moveTo(Long foodId) {
+        this.foodId = foodId;
+    }
+
     public void update(String label, BigDecimal amount) {
         this.label = label;
         this.amount = amount;

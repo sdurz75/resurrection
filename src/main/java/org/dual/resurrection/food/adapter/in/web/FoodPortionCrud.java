@@ -65,7 +65,7 @@ class FoodPortionCrud implements ICrudDefinition<FoodPortionForm> {
         return List.of("food.portion.column.food", "food.portion.column.label", "food.portion.column.amount");
     }
 
-    /** Il cibo si sceglie solo alla creazione; le opzioni sono i cibi della persona (la select ha la ricerca per testo). */
+    /** Il cibo si sceglie anche in modifica (sposta la porzione su un altro cibo); le opzioni sono i cibi della persona (la select ha la ricerca per testo). */
     @Override
     public List<CrudField> fields() {
         List<CrudOption> options = new ArrayList<>();
@@ -73,7 +73,7 @@ class FoodPortionCrud implements ICrudDefinition<FoodPortionForm> {
             options.add(CrudOption.text(String.valueOf(food.getId()), food.getName()));
         }
         return List.of(
-                new CrudField("foodId", CrudFieldType.SELECT, "food.portion.column.food", true, options).withSearch(),
+                new CrudField("foodId", CrudFieldType.SELECT, "food.portion.column.food", false, options).withSearch(),
                 CrudField.of("label", CrudFieldType.TEXT, "food.portion.column.label"),
                 CrudField.of("amount", CrudFieldType.NUMBER, "food.portion.field.amount").withStep("0.1").withHelp("food.portion.help.amount"));
     }
