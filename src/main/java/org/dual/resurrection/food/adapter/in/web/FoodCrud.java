@@ -1,13 +1,17 @@
 package org.dual.resurrection.food.adapter.in.web;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import com.trenolab.hexa.core.crud.domain.CrudException;
 import com.trenolab.hexa.core.crud.domain.CrudField;
 import com.trenolab.hexa.core.crud.domain.CrudFieldType;
+import com.trenolab.hexa.core.crud.domain.CrudFilter;
 import com.trenolab.hexa.core.crud.domain.CrudOperation;
 import com.trenolab.hexa.core.crud.domain.CrudOption;
 import com.trenolab.hexa.core.crud.domain.CrudQuery;
+import com.trenolab.hexa.core.crud.domain.CrudSort;
 import com.trenolab.hexa.core.crud.port.in.ICrudDefinition;
 import com.trenolab.hexa.core.kernel.Paged;
 import com.trenolab.hexa.core.kernel.i18n.Messages;
@@ -25,6 +29,7 @@ import org.springframework.stereotype.Component;
 class FoodCrud implements ICrudDefinition<FoodForm> {
 
     static final String ID = "foods";
+    private static final int ALL = 10_000;
 
     private static final List<CrudOption> UNITS = List.of(new CrudOption("G", "food.unit.G"), new CrudOption("ML", "food.unit.ML"));
 
@@ -103,15 +108,55 @@ class FoodCrud implements ICrudDefinition<FoodForm> {
                 num(bean.getFat100()), num(bean.getSatFat100()), num(bean.getFiber100()));
     }
 
-    /** Una pagina per volta letta dallo store: l'ordinamento per colonna leggerebbe TUTTI i cibi. */
+    /** Filtri a chip: unita' di misura e «registrabile a peso». */
     @Override
-    public boolean sortable() {
-        return false;
+    public List<CrudFilter> filters() {
+        return List.of(
+                new CrudFilter("unit", "food.filter.unit", UNITS),
+                new CrudFilter("byWeight", "food.filter.byWeight", List.of(new CrudOption("yes", "food.filter.yes"), new CrudOption("no", "food.filter.no"))));
+    }
+
+    /** Filtra e ordina qui, sui VALORI (le colonne numeriche per numero, non per testo): i cibi di una persona sono poche centinaia. */
+    @Override
+    public boolean sortableInStore() {
+        return true;
     }
 
     @Override
     public Paged<FoodForm> page(CrudQuery query) {
-        return foods.page("", query.pageIndex(), query.pageSize()).map(FoodCrud::toForm);
+        String unit = query.filter("unit");
+        String byWeight = query.filter("byWeight");
+        List<FoodForm> rows = new ArrayList<>();
+        for (Food food : foods.search("", ALL)) {
+            if ((unit == null || food.getUnit().name().equals(unit))
+                    && (byWeight == null || food.isLogByWeight() == "yes".equals(byWeight))) {
+                rows.add(toForm(food));
+            }
+        }
+        CrudSort sort = query.sort();
+        if (sort != null) {
+            Comparator<FoodForm> by = comparator(sort.column());
+            if (by != null) {
+                rows.sort(sort.descending() ? by.reversed() : by);
+            }
+        }
+        return Paged.ofList(rows, query.pageIndex(), query.pageSize());
+    }
+
+    /** Il confronto della colonna {@code column} (indice di {@code columnKeys()}); {@code null} = colonna sconosciuta, nessun ordine. Le vuote in fondo. */
+    private static Comparator<FoodForm> comparator(int column) {
+        Comparator<java.math.BigDecimal> numbers = Comparator.nullsLast(Comparator.naturalOrder());
+        return switch (column) {
+            case 0 -> Comparator.comparing(FoodForm::getName, String.CASE_INSENSITIVE_ORDER);
+            case 1 -> Comparator.comparing(FoodForm::getUnit);
+            case 2 -> Comparator.comparing(FoodForm::getKcal100, numbers);
+            case 3 -> Comparator.comparing(FoodForm::getProtein100, numbers);
+            case 4 -> Comparator.comparing(FoodForm::getCarbs100, numbers);
+            case 5 -> Comparator.comparing(FoodForm::getFat100, numbers);
+            case 6 -> Comparator.comparing(FoodForm::getSatFat100, numbers);
+            case 7 -> Comparator.comparing(FoodForm::getFiber100, numbers);
+            default -> null;
+        };
     }
 
     @Override

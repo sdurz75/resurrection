@@ -1,14 +1,17 @@
 package org.dual.resurrection.food.adapter.in.web;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import com.trenolab.hexa.core.crud.domain.CrudException;
 import com.trenolab.hexa.core.crud.domain.CrudField;
 import com.trenolab.hexa.core.crud.domain.CrudFieldType;
+import com.trenolab.hexa.core.crud.domain.CrudFilter;
 import com.trenolab.hexa.core.crud.domain.CrudOperation;
 import com.trenolab.hexa.core.crud.domain.CrudOption;
 import com.trenolab.hexa.core.crud.domain.CrudQuery;
+import com.trenolab.hexa.core.crud.domain.CrudSort;
 import com.trenolab.hexa.core.crud.port.in.ICrudDefinition;
 import com.trenolab.hexa.core.kernel.Paged;
 import com.trenolab.hexa.core.kernel.i18n.Messages;
@@ -91,14 +94,42 @@ class FoodPortionCrud implements ICrudDefinition<FoodPortionForm> {
                 bean.getAmount() == null ? "" : bean.getAmount().stripTrailingZeros().toPlainString());
     }
 
+    /** Filtro a chip per cibo (solo i cibi che hanno porzioni). */
     @Override
-    public boolean sortable() {
-        return false;
+    public List<CrudFilter> filters() {
+        List<CrudOption> options = new ArrayList<>();
+        for (Food food : foods.search("", 10_000)) {
+            if (!foods.portions(food.getId()).isEmpty()) {
+                options.add(CrudOption.text(String.valueOf(food.getId()), food.getName()));
+            }
+        }
+        return List.of(new CrudFilter("food", "food.portion.filter.food", options));
+    }
+
+    /** Filtra e ordina qui, sui valori (la quantita' per numero): le porzioni di una persona sono poche centinaia. */
+    @Override
+    public boolean sortableInStore() {
+        return true;
     }
 
     @Override
     public Paged<FoodPortionForm> page(CrudQuery query) {
-        return Paged.ofList(foods.allPortions().stream().map(this::toForm).toList(), query.pageIndex(), query.pageSize());
+        String food = query.filter("food");
+        List<FoodPortionForm> rows = new ArrayList<>(foods.allPortions().stream()
+                .filter(portion -> food == null || food.equals(String.valueOf(portion.getFoodId()))).map(this::toForm).toList());
+        CrudSort sort = query.sort();
+        if (sort != null) {
+            Comparator<FoodPortionForm> by = switch (sort.column()) {
+                case 0 -> Comparator.comparing(FoodPortionForm::getFoodName, String.CASE_INSENSITIVE_ORDER);
+                case 1 -> Comparator.comparing(FoodPortionForm::getLabel, String.CASE_INSENSITIVE_ORDER);
+                case 2 -> Comparator.comparing(FoodPortionForm::getAmount, Comparator.nullsLast(Comparator.naturalOrder()));
+                default -> null;
+            };
+            if (by != null) {
+                rows.sort(sort.descending() ? by.reversed() : by);
+            }
+        }
+        return Paged.ofList(rows, query.pageIndex(), query.pageSize());
     }
 
     @Override

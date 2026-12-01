@@ -3,7 +3,7 @@
 <body>
 
 <!-- Il giorno: totali (solo in «Riepilogo») e registrazioni (in entrambe le schede, per correggere subito un errore). Pagina intera (th:replace) e risposta htmx dei POST (variabili del model: date, dateIso, totals, entries, error). -->
-<div th:fragment="day" id="today-day" class="flex flex-col gap-4" th:hx-get="@{/today/day(date=${dateIso},tab=${tab})}" hx-trigger="tracker-changed from:body, refresh-list from:body"
+<div th:fragment="day" id="today-day" class="flex flex-col gap-4" th:hx-get="@{/today/day(date=${dateIso},tab=${tab},page=${currentPage})}" hx-trigger="tracker-changed from:body, refresh-list from:body"
      hx-swap="outerHTML">
     <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
 
@@ -21,23 +21,27 @@
     </div>
 
     <th:block th:replace="~{fragments/core/card :: section(title=#{today.entries.title}, body=~{::#today-entries}, href=null, linkText=null)}">
-        <div id="today-entries">
-            <p th:if="${#lists.isEmpty(entries)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{today.entries.empty}">Niente.</p>
-            <ul th:unless="${#lists.isEmpty(entries)}" class="m-0 list-none p-0">
-                <li th:each="entry : ${entries}" class="flex items-center gap-3 border-b border-line py-2 dark:border-line-dark">
-                    <img th:if="${entry.foodId != null and photos[entry.foodId] != null}" th:src="@{/images/{name}(name=${photos[entry.foodId]})}" alt="" loading="lazy"
-                         class="size-10 shrink-0 rounded-md object-cover">
-                    <div class="flex min-w-0 flex-1 flex-col">
-                        <span class="truncate" th:text="${entry.foodName}">Cibo</span>
-                        <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
-                              th:text="|${#temporals.format(entry.eatenAt, 'HH:mm')} · ${entry.quantity.stripTrailingZeros().toPlainString()} ${entry.unit.symbol()} · ${#numbers.formatDecimal(entry.nutrients().kcal(), 1, 0)} kcal${entry.mealName != null ? ' · ' + entry.mealName : ''}|">250 g · 412 kcal</span>
-                    </div>
-                    <button th:replace="~{fragments/core/button :: danger(type='button', text=#{today.entry.delete}, hxPost=@{/intake/{id}/delete(id=${entry.id},date=${dateIso},tab=${tab})}, hxDelete=null, hxConfirm=#{today.confirm.delete}, hxSwap='outerHTML', hxTarget='#today-day', extraClass=null, size='sm')}">Elimina</button>
-                </li>
-            </ul>
-        </div>
+        <div id="today-entries" th:insert="~{fragments/app/today :: entriesBody}"></div>
     </th:block>
 </div>
+
+<!-- Una pagina dell'elenco: la restituisce anche GET /today/entries, e la paginazione ne sostituisce il contenuto (innerHTML di #today-entries). -->
+<th:block th:fragment="entriesBody">
+    <p th:if="${#lists.isEmpty(entries)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{today.entries.empty}">Niente.</p>
+    <ul th:unless="${#lists.isEmpty(entries)}" class="m-0 list-none p-0">
+        <li th:each="entry : ${entries}" class="flex items-center gap-3 border-b border-line py-2 dark:border-line-dark">
+            <img th:if="${entry.foodId != null and photos[entry.foodId] != null}" th:src="@{/images/{name}(name=${photos[entry.foodId]})}" alt="" loading="lazy"
+                 class="size-10 shrink-0 rounded-md object-cover">
+            <div class="flex min-w-0 flex-1 flex-col">
+                <span class="truncate" th:text="${entry.foodName}">Cibo</span>
+                <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
+                      th:text="|${#temporals.format(entry.eatenAt, 'HH:mm')} · ${entry.quantity.stripTrailingZeros().toPlainString()} ${entry.unit.symbol()} · ${#numbers.formatDecimal(entry.nutrients().kcal(), 1, 0)} kcal${entry.mealName != null ? ' · ' + entry.mealName : ''}|">250 g · 412 kcal</span>
+            </div>
+            <button th:replace="~{fragments/core/button :: danger(type='button', text=#{today.entry.delete}, hxPost=@{/intake/{id}/delete(id=${entry.id},date=${dateIso},tab=${tab},page=${currentPage})}, hxDelete=null, hxConfirm=#{today.confirm.delete}, hxSwap='outerHTML', hxTarget='#today-day', extraClass=null, size='sm')}">Elimina</button>
+        </li>
+    </ul>
+    <div th:replace="~{fragments/core/pagination :: nav(${entriesPath}, '#today-entries', ${currentPage}, ${totalPages}, ${hasPrevious}, ${hasNext}, ${pageNumbers}, null, ${totalElements}, ${pageSize})}"></div>
+</th:block>
 
 </body>
 </html>

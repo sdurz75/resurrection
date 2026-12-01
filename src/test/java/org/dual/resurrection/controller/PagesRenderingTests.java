@@ -248,4 +248,43 @@ class PagesRenderingTests {
                 .contains("Tavolozza");
         assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString()).doesNotContain("--hexa-");
     }
+
+    /** L'elenco delle registrazioni del giorno e' paginato: senza pagina si apre l'ultima, i link portano alle altre e la pagina e' un fragment a se'. */
+    @Test
+    @Transactional
+    void theDayEntriesArePaginated() throws Exception {
+        Food pasta = foods.save(new FoodDraft(null, "Pasta paginata", FoodUnit.G, new Nutrients(new BigDecimal("350"), new BigDecimal("12"),
+                new BigDecimal("72"), new BigDecimal("1.5"), new BigDecimal("0.3")), FoodSource.MANUAL, null));
+        for (int i = 0; i < 12; i++) {
+            mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", String.valueOf(pasta.getId())).param("quantity", "10"))
+                    .andExpect(status().isOk());
+        }
+        String last = mockMvc.perform(get("/today/day").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(last).containsOnlyOnce("aria-current=\"page\"");
+        assertThat(last.split("Pasta paginata", -1).length - 1).isEqualTo(2);
+        String first = mockMvc.perform(get("/today/entries").param("tab", "riepilogo").param("page", "1")).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString();
+        assertThat(first.split("Pasta paginata", -1).length - 1).isEqualTo(10);
+        assertThat(first).doesNotContain("id=\"today-day\"").contains("hx-target=\"#today-entries\"");
+    }
+
+    /** I CRUD dei cibi si filtrano a chip e si ordinano dall'intestazione, le colonne numeriche per numero (9 viene prima di 100 solo in crescente). */
+    @Test
+    @Transactional
+    void foodCrudsAreFilterableAndSortable() throws Exception {
+        foods.save(new FoodDraft(null, "Zzz cento", FoodUnit.G, new Nutrients(new BigDecimal("100"), BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE,
+                BigDecimal.ZERO), FoodSource.MANUAL, null));
+        foods.save(new FoodDraft(null, "Aaa nove", FoodUnit.ML, new Nutrients(new BigDecimal("9"), BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE,
+                BigDecimal.ZERO), FoodSource.MANUAL, null));
+
+        String asc = mockMvc.perform(get("/crud/foods").header("HX-Request", "true").param("sort", "2").param("dir", "asc")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(asc.indexOf("Aaa nove")).isPositive().isLessThan(asc.indexOf("Zzz cento"));
+        String desc = mockMvc.perform(get("/crud/foods").header("HX-Request", "true").param("sort", "2").param("dir", "desc")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(desc.indexOf("Zzz cento")).isPositive().isLessThan(desc.indexOf("Aaa nove"));
+        String ml = mockMvc.perform(get("/crud/foods").header("HX-Request", "true").param("unit", "ML")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(ml).contains("Aaa nove").doesNotContain("Zzz cento");
+        mockMvc.perform(get("/crud/food-portions").header("HX-Request", "true").param("sort", "2")).andExpect(status().isOk());
+    }
 }

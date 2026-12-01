@@ -14,6 +14,7 @@ import java.util.Map;
 import com.trenolab.hexa.core.authz.port.in.RequiresPermission;
 import com.trenolab.hexa.core.events.port.in.ISystemEvents;
 import com.trenolab.hexa.core.kernel.i18n.Messages;
+import com.trenolab.hexa.core.web.PaginationSupport;
 import org.dual.resurrection.food.domain.Food;
 import org.dual.resurrection.food.domain.FoodPortion;
 import org.dual.resurrection.food.port.in.IFoods;
@@ -43,6 +44,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class TodayController {
 
     private static final String DAY_FRAGMENT = "fragments/app/today :: day";
+    private static final String ENTRIES_FRAGMENT = "fragments/app/today :: entriesBody";
+    /** Registrazioni per pagina nell'elenco del giorno. */
+    static final int PAGE_SIZE = 10;
     /** Nel select del cibo, {@code p<id>} e' una porzione con nome; un numero solo e' il cibo a peso. */
     static final String PORTION_PREFIX = "p";
     private static final int RECENT_MEALS = 4;
@@ -64,9 +68,10 @@ public class TodayController {
     }
 
     @GetMapping("/")
-    public String page(@RequestParam(required = false) String date, @RequestParam(required = false) String tab, Model model) {
+    public String page(@RequestParam(required = false) String date, @RequestParam(required = false) String tab,
+                       @RequestParam(required = false) Integer page, Model model) {
         String active = TAB_SUMMARY.equals(tab) ? TAB_SUMMARY : TAB_LOG;
-        fillDay(model, parseDate(date), null, active);
+        fillDay(model, parseDate(date), null, active, page);
         Map<String, String> foodOptions = new LinkedHashMap<>();
         for (Food food : foods.search("", 200)) {
             if (food.isLogByWeight()) {
@@ -105,9 +110,18 @@ public class TodayController {
 
     /** Il solo fragment del giorno: lo ricarica la pagina Oggi quando altrove cambia qualcosa (evento {@code tracker-changed}). */
     @GetMapping("/today/day")
-    public String day(@RequestParam(required = false) String date, @RequestParam(required = false) String tab, Model model) {
-        fillDay(model, parseDate(date), null, tab);
+    public String day(@RequestParam(required = false) String date, @RequestParam(required = false) String tab,
+                      @RequestParam(required = false) Integer page, Model model) {
+        fillDay(model, parseDate(date), null, tab, page);
         return DAY_FRAGMENT;
+    }
+
+    /** Una pagina dell'elenco delle registrazioni del giorno (la richiede la paginazione, che ne sostituisce il contenuto). */
+    @GetMapping("/today/entries")
+    public String entries(@RequestParam(required = false) String date, @RequestParam(required = false) String tab,
+                          @RequestParam(required = false) Integer page, Model model) {
+        fillDay(model, parseDate(date), null, tab, page);
+        return ENTRIES_FRAGMENT;
     }
 
     @PostMapping("/intake")
@@ -125,7 +139,7 @@ public class TodayController {
         } catch (IntakeRejectedException e) {
             error = messages.get(e.messageKey());
         }
-        return respond(day, error, tab, model, htmx);
+        return respond(day, error, tab, null, model, htmx);
     }
 
     /** Una porzione con nome: la quantita' e' il numero di porzioni (vuoto = 1); i grammi li calcola il codice. */
@@ -148,26 +162,26 @@ public class TodayController {
         } catch (IntakeRejectedException e) {
             error = messages.get(e.messageKey());
         }
-        return respond(day, error, tab, model, htmx);
+        return respond(day, error, tab, null, model, htmx);
     }
 
     @PostMapping("/intake/{id}/delete")
-    public String delete(@PathVariable long id, @RequestParam(required = false) String date,
-                         @RequestParam(required = false) String tab, Model model, @RequestHeader(value = "HX-Request", required = false) String htmx) {
+    public String delete(@PathVariable long id, @RequestParam(required = false) String date, @RequestParam(required = false) String tab,
+                         @RequestParam(required = false) Integer page, Model model, @RequestHeader(value = "HX-Request", required = false) String htmx) {
         intake.delete(id);
-        return respond(parseDate(date), null, tab, model, htmx);
+        return respond(parseDate(date), null, tab, page, model, htmx);
     }
 
-    private String respond(LocalDate day, String error, String tab, Model model, String htmx) {
+    private String respond(LocalDate day, String error, String tab, Integer page, Model model, String htmx) {
         if (htmx == null) {
             String active = TAB_SUMMARY.equals(tab) ? TAB_SUMMARY : TAB_LOG;
             return "redirect:/?tab=" + active + (day.equals(intake.today()) ? "" : "&date=" + day);
         }
-        fillDay(model, day, error, tab);
+        fillDay(model, day, error, tab, page);
         return DAY_FRAGMENT;
     }
 
-    private void fillDay(Model model, LocalDate day, String error, String tab) {
+    private void fillDay(Model model, LocalDate day, String error, String tab, Integer requestedPage) {
         model.addAttribute("tab", TAB_LOG.equals(tab) ? TAB_LOG : TAB_SUMMARY);
         Locale locale = LocaleContextHolder.getLocale();
         LocalDate today = intake.today();
@@ -179,7 +193,19 @@ public class TodayController {
         model.addAttribute("nextIso", day.plusDays(1).toString());
         model.addAttribute("hasNext", day.isBefore(today));
         model.addAttribute("totals", intake.totals(day));
-        model.addAttribute("entries", intake.day(day));
+        List<org.dual.resurrection.intake.domain.Intake> all = intake.day(day);
+        int totalPages = Math.max(1, (all.size() + PAGE_SIZE - 1) / PAGE_SIZE);
+        // senza pagina si apre l'ultima (le registrazioni sono in ordine di orario: l'ultima registrata e' la piu' utile e una nuova ci finisce)
+        int currentPage = requestedPage == null ? totalPages : Math.min(Math.max(requestedPage, 1), totalPages);
+        model.addAttribute("entries", all.subList((currentPage - 1) * PAGE_SIZE, Math.min(all.size(), currentPage * PAGE_SIZE)));
+        model.addAttribute("currentPage", currentPage);
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("totalElements", all.size());
+        model.addAttribute("pageSize", PAGE_SIZE);
+        model.addAttribute("hasPrevious", currentPage > 1);
+        model.addAttribute("hasNext", currentPage < totalPages);
+        model.addAttribute("pageNumbers", PaginationSupport.window(currentPage, totalPages));
+        model.addAttribute("entriesPath", "/today/entries?date=" + day + "&tab=" + (TAB_LOG.equals(tab) ? TAB_LOG : TAB_SUMMARY));
         Map<Long, String> photos = new java.util.HashMap<>();
         for (Food food : foods.search("", 200)) {
             if (food.getPhotoFilename() != null) {
