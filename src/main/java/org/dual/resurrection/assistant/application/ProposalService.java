@@ -12,6 +12,7 @@ import org.dual.resurrection.assistant.domain.ProposalItem;
 import org.dual.resurrection.assistant.domain.ProposalKind;
 import org.dual.resurrection.assistant.domain.ProposalLine;
 import org.dual.resurrection.assistant.domain.ProposalNotFoundException;
+import org.dual.resurrection.assistant.domain.ProposalPortion;
 import org.dual.resurrection.assistant.domain.ProposalRejectedException;
 import org.dual.resurrection.assistant.domain.ProposalStatus;
 import org.dual.resurrection.assistant.domain.ProposalView;
@@ -64,7 +65,7 @@ public class ProposalService implements IProposals {
         for (int i = 0; i < lines.size(); i++) {
             ProposalLine line = lines.get(i);
             items.add(store.saveItem(new ProposalItem(proposal.getId(), i, new ProposalLine(cut(line.name().strip(), 160), line.foodId(), line.unit(),
-                    line.quantity(), line.per100(), line.source(), line.sourceUrl()))));
+                    line.quantity(), line.per100(), line.source(), line.sourceUrl(), cut(line.portion())))));
         }
         return view(proposal, items);
     }
@@ -121,7 +122,14 @@ public class ProposalService implements IProposals {
     private void apply(Proposal proposal, ProposalItem item) {
         Optional<Food> existing = item.getFoodId() == null ? Optional.empty() : foods.find(item.getFoodId());
         if (proposal.getKind() == ProposalKind.FOOD) {
-            Food food = existing.orElseGet(() -> foods.save(new FoodDraft(null, item.getName(), item.getUnit(), item.per100(), item.getSource(), item.getSourceUrl())));
+            ProposalPortion portion = item.portion();
+            Food food = existing.orElseGet(() -> {
+                Food created = foods.save(new FoodDraft(null, item.getName(), item.getUnit(), item.per100(), item.getSource(), item.getSourceUrl(), portion == null));
+                if (portion != null) {
+                    foods.savePortion(null, created.getId(), portion.label(), portion.amount());
+                }
+                return created;
+            });
             if (item.getQuantity() != null) {
                 intake.logFood(food.getId(), item.getQuantity(), proposal.getEatenAt(), IntakeSource.CHAT);
             }
@@ -141,6 +149,11 @@ public class ProposalService implements IProposals {
         if (!nameOk || line.unit() == null || line.per100() == null || line.source() == null || !quantityOk) {
             throw new ProposalRejectedException("proposal.error.invalid");
         }
+        ProposalPortion portion = line.portion();
+        if (portion != null && (portion.label() == null || portion.label().isBlank() || portion.amount() == null || portion.amount().signum() <= 0
+                || portion.amount().compareTo(MAX_QUANTITY) > 0)) {
+            throw new ProposalRejectedException("proposal.error.invalid");
+        }
         if (!line.per100().isPlausiblePer100()) {
             throw new ProposalRejectedException("proposal.error.implausible");
         }
@@ -155,6 +168,10 @@ public class ProposalService implements IProposals {
             }
         }
         return new ProposalView(proposal, items, total);
+    }
+
+    private static ProposalPortion cut(ProposalPortion portion) {
+        return portion == null || portion.label() == null ? portion : new ProposalPortion(cut(portion.label().strip(), 80), portion.amount());
     }
 
     private static String cut(String text, int max) {

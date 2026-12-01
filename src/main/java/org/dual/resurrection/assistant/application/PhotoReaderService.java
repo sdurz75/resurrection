@@ -10,7 +10,9 @@ import org.dual.resurrection.assistant.domain.LabelReading;
 import org.dual.resurrection.assistant.domain.PlateComponent;
 import org.dual.resurrection.assistant.domain.PlateEstimate;
 import org.dual.resurrection.assistant.domain.ProposalKind;
+import org.dual.resurrection.assistant.domain.PortionNeededException;
 import org.dual.resurrection.assistant.domain.ProposalLine;
+import org.dual.resurrection.assistant.domain.ProposalPortion;
 import org.dual.resurrection.assistant.domain.ProposalView;
 import org.dual.resurrection.assistant.domain.VisionUnreadableException;
 import org.dual.resurrection.assistant.port.in.IPhotoReader;
@@ -40,7 +42,7 @@ public class PhotoReaderService implements IPhotoReader {
     }
 
     @Override
-    public ProposalView readLabel(String imageFilename, String productName, BigDecimal logQuantity, Instant eatenAt) {
+    public ProposalView readLabel(String imageFilename, String productName, BigDecimal logQuantity, Instant eatenAt, ProposalPortion portion) {
         LabelReading reading = vision.readLabel(image(imageFilename), productName);
         if (reading.servingAmount() != null && reading.servingAmount().signum() <= 0) {
             throw new VisionUnreadableException("The label gives values per serving but the serving size could not be read.");
@@ -51,8 +53,16 @@ public class PhotoReaderService implements IPhotoReader {
         String name = productName != null && !productName.isBlank() ? productName.strip()
                 : reading.productName() != null && !reading.productName().isBlank() ? reading.productName().strip() : "Label product";
         BigDecimal quantity = logQuantity != null && logQuantity.signum() > 0 ? logQuantity : null;
+        ProposalPortion chosen = portion;
+        if (portion != null && (portion.amount() == null || portion.amount().signum() <= 0)) {
+            if (reading.servingAmount() == null) {
+                throw new PortionNeededException("The label does not give the portion size in g/ml. Ask the user how many " + reading.unit().symbol()
+                        + " one \"" + portion.label() + "\" is, then call readNutritionLabel again with portionAmount.");
+            }
+            chosen = new ProposalPortion(portion.label(), reading.servingAmount());
+        }
         return proposals.propose(ProposalKind.FOOD, name, eatenAt,
-                List.of(new ProposalLine(name, null, reading.unit(), quantity, reading.per100(), FoodSource.LABEL, null)));
+                List.of(new ProposalLine(name, null, reading.unit(), quantity, reading.per100(), FoodSource.LABEL, null, chosen)));
     }
 
     @Override

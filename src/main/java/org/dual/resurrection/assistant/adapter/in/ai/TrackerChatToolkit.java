@@ -19,10 +19,13 @@ import com.trenolab.hexa.ai.chat.domain.ChatPart;
 import com.trenolab.hexa.ai.chat.domain.ChatTurnContext;
 import com.trenolab.hexa.ai.chat.domain.ChatTurnResult;
 import com.trenolab.hexa.ai.chat.domain.FileRef;
+import com.trenolab.hexa.ai.chat.port.in.IChatAttachments;
 import com.trenolab.hexa.ai.chat.port.in.IChatToolkit;
 import com.trenolab.hexa.core.events.port.in.ISystemEvents;
 import com.trenolab.hexa.core.kernel.i18n.Messages;
+import org.dual.resurrection.assistant.domain.PortionNeededException;
 import org.dual.resurrection.assistant.domain.ProposalItem;
+import org.dual.resurrection.assistant.domain.ProposalPortion;
 import org.dual.resurrection.assistant.domain.ProposalKind;
 import org.dual.resurrection.assistant.domain.ProposalLine;
 import org.dual.resurrection.assistant.domain.ProposalRejectedException;
@@ -56,6 +59,7 @@ import org.dual.resurrection.meal.port.in.IMeals;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -91,9 +95,11 @@ public class TrackerChatToolkit implements IChatToolkit {
     private final IPhotoReader photos;
     private final ISystemEvents systemEvents;
     private final Messages messages;
+    /** Pigro: IChatAttachments dipende da ChatService, che dipende dai toolkit; iniettarlo direttamente e' un ciclo di bean. */
+    private final ObjectProvider<IChatAttachments> attachments;
 
     public TrackerChatToolkit(IFoods foods, IMeals meals, IIntakeLog intake, IIntakeAnalysis analysis, IGoals goals, IHealth health, IProposals proposals,
-                              IPhotoReader photos, ISystemEvents systemEvents, Messages messages) {
+                              IPhotoReader photos, ISystemEvents systemEvents, Messages messages, ObjectProvider<IChatAttachments> attachments) {
         this.health = health;
         this.foods = foods;
         this.analysis = analysis;
@@ -104,6 +110,7 @@ public class TrackerChatToolkit implements IChatToolkit {
         this.photos = photos;
         this.systemEvents = systemEvents;
         this.messages = messages;
+        this.attachments = attachments;
     }
 
     /** Una registrazione fatta in questo turno, per il bottone «Annulla». */
@@ -359,7 +366,8 @@ public class TrackerChatToolkit implements IChatToolkit {
 
     @Tool(description = "Propose a NEW food for the user's list with its values per 100 g (or 100 ml for liquids), e.g. found on the web (give the page as "
             + "sourceUrl) or typed by the user. Nothing is saved until the user presses Confirm under your reply. With logQuantity the food is also logged "
-            + "on confirmation. Copy the values exactly as found; never compute them yourself.")
+            + "on confirmation. Copy the values exactly as found; never compute them yourself. If the user says the food is to be logged "
+            + "only by portion, never by weight, set portionOnly AND give portionLabel and portionAmount; if you do not know them, ask the user first.")
     public String proposeFood(@ToolParam(description = "Food name, e.g. 'Greek yogurt 2% (Brand)'") String name,
                               @ToolParam(description = "'g' for solids, 'ml' for liquids") String unit,
                               @ToolParam(description = "kcal per 100 g/ml") Double kcal,
@@ -372,20 +380,30 @@ public class TrackerChatToolkit implements IChatToolkit {
                               @ToolParam(description = "Also log this quantity (g/ml) on confirmation", required = false) Double logQuantity,
                               @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
                               @ToolParam(description = "When: now, morning, lunch, afternoon or evening (no exact time needed; today also a later part), or HH:mm; empty = now", required = false) String time,
+                              @ToolParam(description = "true = portion-only food: not offered among the by-weight choices; needs portionLabel and portionAmount", required = false) Boolean portionOnly,
+                              @ToolParam(description = "The portion's name when portionOnly, e.g. '1 bar' or '1 slice'", required = false) String portionLabel,
+                              @ToolParam(description = "The portion's size in g (or ml) when portionOnly", required = false) Double portionAmount,
                               ToolContext toolContext) {
         Map<String, Object> context = context(toolContext);
         try {
             if (kcal == null || protein == null || carbs == null || fat == null || saturatedFat == null) {
                 return "All five values per 100 are required (kcal, protein, carbs, fat, saturatedFat). Ask the user or search for them.";
             }
+            ProposalPortion portion = portion(portionOnly, portionLabel, portionAmount);
+            if (portion != null && portion.amount() == null) {
+                throw new PortionNeededException("A portion-only food needs the size of its portion in " + ("ml".equalsIgnoreCase(unit) ? "ml" : "g")
+                        + ". Ask the user, then call again with portionAmount.");
+            }
             Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
             String url = sourceUrl == null || sourceUrl.isBlank() || !sourceUrl.strip().matches("(?i)https?://\\S{1,480}") ? null : sourceUrl.strip();
             Nutrients per100 = new Nutrients(dec(kcal), dec(protein), dec(carbs), dec(fat), dec(saturatedFat), fiber == null ? null : dec(fiber));
             ProposalView view = proposals.propose(ProposalKind.FOOD, name, logAt(at, logQuantity),
                     List.of(new ProposalLine(name, null, "ml".equalsIgnoreCase(unit) ? FoodUnit.ML : FoodUnit.G, logQuantity == null ? null : dec(logQuantity),
-                            per100, url != null ? FoodSource.WEB : FoodSource.AI, url)));
+                            per100, url != null ? FoodSource.WEB : FoodSource.AI, url, portion)));
             track(context, view);
             return "Proposed \"" + view.proposal().getTitle() + "\". It is NOT saved yet: the user must press Confirm under your reply.";
+        } catch (PortionNeededException e) {
+            return e.getMessage();
         } catch (IllegalArgumentException e) {
             return e.getMessage() + NO_RETRY;
         } catch (ProposalRejectedException e) {
@@ -395,11 +413,25 @@ public class TrackerChatToolkit implements IChatToolkit {
         }
     }
 
-    @Tool(description = "Read the nutrition label in a photo the user attached to THIS message and propose it as a new food (confirmed by the user with a "
+    /** La porzione di un cibo «solo porzione», o {@code null}; senza nome (o senza quantita' dove serve) va chiesta alla persona. */
+    private static ProposalPortion portion(Boolean portionOnly, String label, Double amount) {
+        if (!Boolean.TRUE.equals(portionOnly)) {
+            return null;
+        }
+        if (label == null || label.isBlank()) {
+            throw new PortionNeededException("A portion-only food needs the name of its portion (e.g. '1 bar'). Ask the user, then call again with portionLabel.");
+        }
+        return new ProposalPortion(label.strip(), amount == null ? null : dec(amount));
+    }
+
+    @Tool(description = "Read the nutrition label in a photo the user attached in this conversation (the latest by default) and propose it as a new food (confirmed by the user with a "
             + "button). Use it when the photo shows a nutrition facts table. The app reads and converts the values; you only pass the product name if the user "
             + "said it. Paid: call once per photo.")
     public String readNutritionLabel(@ToolParam(description = "Product name if the user said it", required = false) String productName,
                                      @ToolParam(description = "Also log this quantity (g/ml) on confirmation", required = false) Double logQuantity,
+                                     @ToolParam(description = "true = portion-only food: not offered among the by-weight choices; needs portionLabel", required = false) Boolean portionOnly,
+                                     @ToolParam(description = "The portion's name when portionOnly, e.g. '1 bar'; ask the user if unknown", required = false) String portionLabel,
+                                     @ToolParam(description = "The portion's size in g/ml when portionOnly; omit to use the portion printed on the label", required = false) Double portionAmount,
                                      @ToolParam(description = "Which attached image, 1 = first; default the last", required = false) Integer imageNumber,
                                      @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
                                      @ToolParam(description = "When: now, morning, lunch, afternoon or evening (no exact time needed; today also a later part), or HH:mm; empty = now", required = false) String time,
@@ -410,16 +442,19 @@ public class TrackerChatToolkit implements IChatToolkit {
             if (denied != null) {
                 return denied;
             }
+            ProposalPortion portion = portion(portionOnly, portionLabel, portionAmount);
             Optional<String> image = image(context, imageNumber);
             if (image.isEmpty()) {
-                return "No image is attached to the user's current message. Ask the user to attach the photo of the label to their message.";
+                return "No image was attached in this conversation. Ask the user to attach the photo of the label to their message.";
             }
             Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
-            ProposalView view = photos.readLabel(image.get(), productName, logQuantity == null ? null : dec(logQuantity), logAt(at, logQuantity));
+            ProposalView view = photos.readLabel(image.get(), productName, logQuantity == null ? null : dec(logQuantity), logAt(at, logQuantity), portion);
             track(context, view);
             ProposalItem item = view.items().get(0);
             return "Read the label of \"" + item.getName() + "\": per 100 " + item.getUnit().symbol() + " " + describe(item.per100())
                     + ". Proposed as a new food, NOT saved yet: the user must check the values and press Confirm under your reply.";
+        } catch (PortionNeededException e) {
+            return e.getMessage();
         } catch (IllegalArgumentException e) {
             return e.getMessage() + NO_RETRY;
         } catch (VisionUnreadableException e) {
@@ -431,7 +466,7 @@ public class TrackerChatToolkit implements IChatToolkit {
         }
     }
 
-    @Tool(description = "Estimate the calories and macronutrients of a meal from a photo the user attached to THIS message (a plate, a dish). The estimate "
+    @Tool(description = "Estimate the calories and macronutrients of a meal from a photo the user attached in this conversation (the latest by default) (a plate, a dish). The estimate "
             + "is proposed for logging and saved only when the user presses Confirm. Say clearly it is an estimate. Paid: call once per photo.")
     public String estimateMealFromPhoto(@ToolParam(description = "What the user said about the meal, e.g. 'pasta al pomodoro, porzione grande'", required = false)
                                         String description,
@@ -447,7 +482,7 @@ public class TrackerChatToolkit implements IChatToolkit {
             }
             Optional<String> image = image(context, imageNumber);
             if (image.isEmpty()) {
-                return "No image is attached to the user's current message. Ask the user to attach the photo of the meal to their message.";
+                return "No image was attached in this conversation. Ask the user to attach the photo of the meal to their message.";
             }
             Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
             ProposalView view = photos.estimatePlate(image.get(), description, at);
@@ -517,9 +552,22 @@ public class TrackerChatToolkit implements IChatToolkit {
         return null;
     }
 
-    /** Il nome nello storage dell'immagine allegata al messaggio corrente ({@code /images/<nome>}); vuoto se non ce n'e'. */
-    static Optional<String> image(Map<String, Object> context, Integer imageNumber) {
-        if (!(context.get(ChatTurnContext.ATTACHMENTS) instanceof List<?> files) || files.isEmpty()) {
+    /**
+     * Il nome nello storage dell'immagine ({@code /images/<nome>}): quelle allegate al messaggio corrente e, se non ce ne sono, le ultime della conversazione
+     * ({@link IChatAttachments}: la foto mandata in un turno precedente, per i chiarimenti). {@code imageNumber} conta dalla prima della lista; senza, l'ultima.
+     * Vuoto se non ce n'e'.
+     */
+    Optional<String> image(Map<String, Object> context, Integer imageNumber) {
+        List<?> files = context.get(ChatTurnContext.ATTACHMENTS) instanceof List<?> current ? current : List.of();
+        if (files.isEmpty() && context.get(ChatTurnContext.CONVERSATION_ID) instanceof Long conversationId) {
+            try {
+                files = attachments.getObject().recent(conversationId, null, IChatAttachments.MAX);
+            } catch (RuntimeException e) {
+                // conversazione non visibile o senza permesso: per il tool e' come se non ci fossero immagini
+                return Optional.empty();
+            }
+        }
+        if (files.isEmpty()) {
             return Optional.empty();
         }
         int index = imageNumber == null ? files.size() - 1 : imageNumber - 1;

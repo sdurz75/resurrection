@@ -68,6 +68,12 @@ public class ProposalItem {
     @Column(name = "source_url")
     private String sourceUrl;
 
+    @Column(name = "portion_label")
+    private String portionLabel;
+
+    @Column(name = "portion_amount")
+    private BigDecimal portionAmount;
+
     protected ProposalItem() {
     }
 
@@ -86,6 +92,8 @@ public class ProposalItem {
         this.fiber100 = line.per100().fiber();
         this.source = line.source();
         this.sourceUrl = line.sourceUrl();
+        this.portionLabel = line.portion() == null ? null : line.portion().label();
+        this.portionAmount = line.portion() == null ? null : line.portion().amount();
     }
 
     public Nutrients per100() {
@@ -98,7 +106,12 @@ public class ProposalItem {
     }
 
     public ProposalLine toLine() {
-        return new ProposalLine(name, foodId, unit, quantity, per100(), source, sourceUrl);
+        return new ProposalLine(name, foodId, unit, quantity, per100(), source, sourceUrl, portion());
+    }
+
+    /** La porzione del nuovo cibo «solo porzione», o {@code null} se si registra anche a peso. */
+    public ProposalPortion portion() {
+        return portionLabel == null ? null : new ProposalPortion(portionLabel, portionAmount);
     }
 
     public Long getId() {
