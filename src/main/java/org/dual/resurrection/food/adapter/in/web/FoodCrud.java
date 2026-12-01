@@ -112,6 +112,7 @@ class FoodCrud implements ICrudDefinition<FoodForm> {
     @Override
     public List<CrudFilter> filters() {
         return List.of(
+                CrudFilter.text("q", "food.filter.name"),
                 new CrudFilter("unit", "food.filter.unit", UNITS),
                 new CrudFilter("byWeight", "food.filter.byWeight", List.of(new CrudOption("yes", "food.filter.yes"), new CrudOption("no", "food.filter.no"))));
     }
@@ -127,7 +128,8 @@ class FoodCrud implements ICrudDefinition<FoodForm> {
         String unit = query.filter("unit");
         String byWeight = query.filter("byWeight");
         List<FoodForm> rows = new ArrayList<>();
-        for (Food food : foods.search("", ALL)) {
+        // la ricerca per nome e' quella tollerante dell'anagrafica (senza accenti ne' maiuscole, anche con un refuso), per rilevanza
+        for (Food food : foods.search(query.filter("q") == null ? "" : query.filter("q"), ALL)) {
             if ((unit == null || food.getUnit().name().equals(unit))
                     && (byWeight == null || food.isLogByWeight() == "yes".equals(byWeight))) {
                 rows.add(toForm(food));

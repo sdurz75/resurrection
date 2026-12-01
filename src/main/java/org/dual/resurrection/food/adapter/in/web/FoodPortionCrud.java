@@ -94,16 +94,10 @@ class FoodPortionCrud implements ICrudDefinition<FoodPortionForm> {
                 bean.getAmount() == null ? "" : bean.getAmount().stripTrailingZeros().toPlainString());
     }
 
-    /** Filtro a chip per cibo (solo i cibi che hanno porzioni). */
+    /** Solo la ricerca di testo (tollerante) per cibo o porzione. */
     @Override
     public List<CrudFilter> filters() {
-        List<CrudOption> options = new ArrayList<>();
-        for (Food food : foods.search("", 10_000)) {
-            if (!foods.portions(food.getId()).isEmpty()) {
-                options.add(CrudOption.text(String.valueOf(food.getId()), food.getName()));
-            }
-        }
-        return List.of(new CrudFilter("food", "food.portion.filter.food", options));
+        return List.of(CrudFilter.text("q", "food.portion.filter.name"));
     }
 
     /** Filtra e ordina qui, sui valori (la quantita' per numero): le porzioni di una persona sono poche centinaia. */
@@ -114,9 +108,18 @@ class FoodPortionCrud implements ICrudDefinition<FoodPortionForm> {
 
     @Override
     public Paged<FoodPortionForm> page(CrudQuery query) {
-        String food = query.filter("food");
+        // il testo cerca fra i cibi (ricerca tollerante dell'anagrafica) e fra le etichette delle porzioni; i cibi trovati vengono prima
+        String text = query.filter("q");
+        List<Long> matched = text == null ? List.of() : foods.search(text, 10_000).stream().map(Food::getId).toList();
         List<FoodPortionForm> rows = new ArrayList<>(foods.allPortions().stream()
-                .filter(portion -> food == null || food.equals(String.valueOf(portion.getFoodId()))).map(this::toForm).toList());
+                .filter(portion -> text == null || matched.contains(portion.getFoodId()) || portion.getLabel().toLowerCase().contains(text.toLowerCase()))
+                .map(this::toForm).toList());
+        if (text != null) {
+            rows.sort(Comparator.comparingInt((FoodPortionForm form) -> {
+                int at = matched.indexOf(Long.valueOf(form.getFoodId()));
+                return at < 0 ? Integer.MAX_VALUE : at;
+            }));
+        }
         CrudSort sort = query.sort();
         if (sort != null) {
             Comparator<FoodPortionForm> by = switch (sort.column()) {

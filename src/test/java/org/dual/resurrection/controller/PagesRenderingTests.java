@@ -302,6 +302,11 @@ class PagesRenderingTests {
         assertThat(desc.indexOf("Zzz cento")).isPositive().isLessThan(desc.indexOf("Aaa nove"));
         String ml = mockMvc.perform(get("/crud/foods").header("HX-Request", "true").param("unit", "ML")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(ml).contains("Aaa nove").doesNotContain("Zzz cento");
+        // ricerca tollerante: senza accenti, maiuscole e con un refuso (Zzz -> "zz cnto")
+        String typo = mockMvc.perform(get("/crud/foods").header("HX-Request", "true").param("q", "aaa nove")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(typo).contains("Aaa nove").doesNotContain("Zzz cento");
+        String fuzzy = mockMvc.perform(get("/crud/foods").header("HX-Request", "true").param("q", "AAA noev")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(fuzzy).contains("Aaa nove");
         mockMvc.perform(get("/crud/food-portions").header("HX-Request", "true").param("sort", "2")).andExpect(status().isOk());
     }
 }

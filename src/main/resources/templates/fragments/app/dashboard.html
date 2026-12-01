@@ -22,15 +22,21 @@
             <input type="hidden" name="grain" th:value="${grain}">
             <div class="w-44">
                 <label for="dashboard-from" class="mt-0" th:text="#{dashboard.custom.from}">Dal</label>
-                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#dashboard-from}, clearable=false, title=null)}">
-                    <input type="date" id="dashboard-from" name="from" th:value="${fromIso}" required>
-                </th:block>
+                <div class="relative" x-data="dateCalendar" x-bind="root">
+                    <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#dashboard-from}, clearable=false, title=null)}">
+                        <input type="date" id="dashboard-from" name="from" th:value="${fromIso}" required>
+                    </th:block>
+                    <th:block th:replace="~{fragments/core/date-field :: ui(size=null)}"></th:block>
+                </div>
             </div>
             <div class="w-44">
                 <label for="dashboard-to" class="mt-0" th:text="#{dashboard.custom.to}">Al</label>
-                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#dashboard-to}, clearable=false, title=null)}">
-                    <input type="date" id="dashboard-to" name="to" th:value="${toIso}" required>
-                </th:block>
+                <div class="relative" x-data="dateCalendar" x-bind="root">
+                    <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#dashboard-to}, clearable=false, title=null)}">
+                        <input type="date" id="dashboard-to" name="to" th:value="${toIso}" required>
+                    </th:block>
+                    <th:block th:replace="~{fragments/core/date-field :: ui(size=null)}"></th:block>
+                </div>
             </div>
             <button th:replace="~{fragments/core/button :: neutral(type='submit', text=#{dashboard.custom.apply}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size=null)}">Mostra</button>
         </form>
