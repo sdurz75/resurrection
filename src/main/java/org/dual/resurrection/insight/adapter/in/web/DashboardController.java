@@ -279,8 +279,8 @@ public class DashboardController {
     }
 
     /**
-     * Una media contro il suo obiettivo. Il colore NON e' mai l'unico segnale: l'indicazione scrive l'obiettivo e lo scarto. Kcal, carboidrati e grassi:
-     * entro il 10% = in linea; proteine: almeno l'obiettivo; saturi: un tetto, oltre = avviso.
+     * Una media contro il suo obiettivo. Il colore NON e' mai l'unico segnale: l'indicazione scrive l'obiettivo e lo scarto. Kcal e carboidrati:
+     * entro il 10% = in linea; proteine: almeno l'obiettivo; grassi e saturi: un tetto, oltre = avviso.
      */
     private Tile tile(String labelKey, BigDecimal value, BigDecimal goal, Metric metric, String fallbackHint, Locale locale) {
         String text = value == null ? "—" : Numbers.of(metric, value, locale) + (metric == Metric.KCAL ? "" : " g");
@@ -289,7 +289,7 @@ public class DashboardController {
         }
         String tone;
         String hintKey;
-        if (metric == Metric.SATFAT) {
+        if (metric.isCap()) {
             boolean over = value.compareTo(goal) > 0;
             tone = over ? "warning" : "success";
             hintKey = over ? "dashboard.tile.overCap" : "dashboard.tile.underCap";
@@ -331,7 +331,7 @@ public class DashboardController {
         }
         BigDecimal goal = metric.goal(g);
         String goalLabel = goal == null ? null
-                : messages.get(metric == Metric.SATFAT ? "dashboard.chart.cap" : "dashboard.chart.goal", Numbers.of(metric, goal, locale), metric.unit());
+                : messages.get(metric.isCap() ? "dashboard.chart.cap" : "dashboard.chart.goal", Numbers.of(metric, goal, locale), metric.unit());
         return BarChart.of(points, goal, goalLabel, messages.get(metric.labelKey()), locale);
     }
 

@@ -48,6 +48,11 @@ enum Metric {
         };
     }
 
+    /** Grassi e grassi saturi hanno un tetto da non superare, non un obiettivo da raggiungere. */
+    boolean isCap() {
+        return this == FAT || this == SATFAT;
+    }
+
     boolean fromHealth() {
         return this == BURNED || this == BALANCE;
     }
