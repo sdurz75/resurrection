@@ -328,10 +328,11 @@ class PagesRenderingTests {
         assertThat(last).containsOnlyOnce("aria-current=\"page\"");
         assertThat(last).contains("Mattina (", "Pranzo (", "Pomeriggio (", "Sera (").contains("role=\"tablist\"");
         assertThat(last.split("Pasta paginata", -1).length - 1).isEqualTo(2);
-        String first = mockMvc.perform(get("/today/entries").param("tab", "riepilogo").param("page", "1")).andExpect(status().isOk()).andReturn()
-                .getResponse().getContentAsString();
+        // la paginazione sostituisce tutto il giorno: il suo aggiornamento automatico (hx-get) resta sulla pagina scelta
+        String first = mockMvc.perform(get("/").param("tab", "riepilogo").param("page", "1").header("HX-Request", "true").header("HX-Target", "today-day-slot"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(first.split("Pasta paginata", -1).length - 1).isEqualTo(10);
-        assertThat(first).doesNotContain("id=\"today-day\"").contains("hx-target=\"#today-entries\"");
+        assertThat(first).contains("id=\"today-day\"", "hx-target=\"#today-day-slot\"").containsPattern("hx-get=\"/today/day\\?[^\"]*page=1");
     }
 
     /** I CRUD dei cibi si filtrano a chip e si ordinano dall'intestazione, le colonne numeriche per numero (9 viene prima di 100 solo in crescente). */

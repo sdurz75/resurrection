@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<!-- Due schede (giorni, allenamenti), ciascuna paginata. Pagina intera e risposta htmx dei link di pagina (bersaglio #health-listing, innerHTML). -->
+<!-- Due schede (giorni, allenamenti), ciascuna paginata. Pagina intera e risposta htmx di schede, link di pagina e Escludi/Includi/Automatico (bersaglio #health-listing, innerHTML). -->
 <div th:fragment="listing" class="flex flex-col gap-4">
     <th:block th:replace="~{fragments/core/tabs :: list(extraClass=null, body=~{::#health-tabs})}">
         <th:block id="health-tabs">
@@ -42,17 +42,20 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <span th:text="${r.status}">conta</span>
                                 <th:block th:if="${r.hasEnergy and r.counts}">
-                                    <form th:action="@{/health/days/{d}/exclusion(d=${r.date},value='exclude',page=${currentPage})}" method="post">
+                                    <form th:action="@{/health/days/{d}/exclusion(d=${r.date},value='exclude',tab=${tab},page=${currentPage})}" method="post"
+                                          th:hx-post="@{/health/days/{d}/exclusion(d=${r.date},value='exclude',tab=${tab},page=${currentPage})}" hx-target="#health-listing" hx-swap="innerHTML">
                                         <button th:replace="~{fragments/core/button :: neutral(type='submit', text=#{health.action.exclude}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size='sm')}">Escludi</button>
                                     </form>
                                 </th:block>
                                 <th:block th:if="${r.hasEnergy and !r.counts}">
-                                    <form th:action="@{/health/days/{d}/exclusion(d=${r.date},value='include',page=${currentPage})}" method="post">
+                                    <form th:action="@{/health/days/{d}/exclusion(d=${r.date},value='include',tab=${tab},page=${currentPage})}" method="post"
+                                          th:hx-post="@{/health/days/{d}/exclusion(d=${r.date},value='include',tab=${tab},page=${currentPage})}" hx-target="#health-listing" hx-swap="innerHTML">
                                         <button th:replace="~{fragments/core/button :: neutral(type='submit', text=#{health.action.include}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size='sm')}">Includi</button>
                                     </form>
                                 </th:block>
                                 <th:block th:if="${r.manual}">
-                                    <form th:action="@{/health/days/{d}/exclusion(d=${r.date},value='auto',page=${currentPage})}" method="post">
+                                    <form th:action="@{/health/days/{d}/exclusion(d=${r.date},value='auto',tab=${tab},page=${currentPage})}" method="post"
+                                          th:hx-post="@{/health/days/{d}/exclusion(d=${r.date},value='auto',tab=${tab},page=${currentPage})}" hx-target="#health-listing" hx-swap="innerHTML">
                                         <button th:replace="~{fragments/core/button :: neutral(type='submit', text=#{health.action.auto}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size='sm')}">Automatico</button>
                                     </form>
                                 </th:block>

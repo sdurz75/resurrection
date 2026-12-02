@@ -21,6 +21,8 @@ import org.dual.resurrection.health.domain.HealthWorkout;
 import org.dual.resurrection.health.domain.ImportSummary;
 import org.dual.resurrection.health.domain.TrainingLoad;
 import org.dual.resurrection.health.port.in.IHealth;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -38,6 +40,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Controller
 @RequiresPermission(permission = "tracker:use")
 public class HealthController {
+
+    private static final String LISTING_FRAGMENT = "fragments/app/health-listing :: listing";
 
     /** Giorni (con dati) per pagina. */
     static final int PAGE_SIZE = 30;
@@ -61,9 +65,15 @@ public class HealthController {
     }
 
     @GetMapping("/health")
-    public String page(@RequestParam(required = false) String tab, @RequestParam(defaultValue = "1") int page, @RequestHeader(value = "HX-Request", required = false) String htmx, Model model) {
+    public String page(@RequestParam(required = false) String tab, @RequestParam(defaultValue = "1") int page, @RequestHeader(value = "HX-Request", required = false) String htmx,
+                       Model model, HttpServletRequest request, HttpServletResponse response) {
         fill(model, null, null, tab, page);
-        return htmx == null ? "app/health" : "fragments/app/health-listing :: listing";
+        if (htmx == null) {
+            return "app/health";
+        }
+        // schede e paginazione: l'indirizzo segue la scelta (una voce nella cronologia, come i filtri di dashboard e corpo)
+        response.setHeader("HX-Push-Url", request.getContextPath() + listingPath(model));
+        return LISTING_FRAGMENT;
     }
 
     @PostMapping("/health/import")
@@ -88,7 +98,8 @@ public class HealthController {
 
     /** Includi, escludi o torna all'automatico per un giorno (il valore e' uno di tre: niente toggle). */
     @PostMapping("/health/days/{date}/exclusion")
-    public String exclusion(@PathVariable String date, @RequestParam String value, @RequestParam(defaultValue = "1") int page) {
+    public String exclusion(@PathVariable String date, @RequestParam String value, @RequestParam(required = false) String tab, @RequestParam(defaultValue = "1") int page,
+                            @RequestHeader(value = "HX-Request", required = false) String htmx, Model model) {
         Boolean excluded = switch (value) {
             case "include" -> Boolean.FALSE;
             case "exclude" -> Boolean.TRUE;
@@ -99,7 +110,18 @@ public class HealthController {
         } catch (java.time.format.DateTimeParseException e) {
             // un giorno non valido non esiste: nulla da cambiare
         }
-        return "redirect:/health" + (page > 1 ? "?page=" + page : "");
+        if (htmx == null) {
+            return "redirect:/health?tab=" + (TAB_WORKOUTS.equals(tab) ? TAB_WORKOUTS : TAB_DAYS) + (page > 1 ? "&page=" + page : "");
+        }
+        fill(model, null, null, tab, page);
+        // con htmx si ridisegna solo l'elenco: la pagina non si ricarica e su mobile resta sulla riga toccata
+        return LISTING_FRAGMENT;
+    }
+
+    /** L'indirizzo della scheda e della pagina mostrate (senza context path). */
+    private static String listingPath(Model model) {
+        int current = (Integer) model.getAttribute("currentPage");
+        return "/health?tab=" + model.getAttribute("tab") + (current > 1 ? "&page=" + current : "");
     }
 
     private String summary(ImportSummary s) {

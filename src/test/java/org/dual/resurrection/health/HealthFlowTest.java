@@ -5,6 +5,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -118,6 +119,13 @@ class HealthFlowTest {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/health/days/2026-11-20/exclusion").param("value", "auto"))
                 .andExpect(status().is3xxRedirection());
         assertThat(health.days(D20, D20).get(0).getExcluded()).isNull();
+
+        // con htmx la scelta ridisegna solo l'elenco, senza ricaricare la pagina
+        String listing = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/health/days/2026-11-20/exclusion")
+                        .param("value", "exclude").param("tab", "giorni").header("HX-Request", "true"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(listing).contains("role=\"tablist\"", "Includi", "hx-target=\"#health-listing\"").doesNotContain("<html");
+        assertThat(health.days(D20, D20).get(0).getExcluded()).isTrue();
     }
 
     /** Giorni e allenamenti sono due schede: ognuna mostra solo il suo elenco, e una pagina fuori range ricade sull'ultima. */
@@ -130,6 +138,7 @@ class HealthFlowTest {
         assertThat(days).contains("role=\"tablist\"", "Escludi", "id=\"health-listing\"").doesNotContain("kcal attive");
 
         String workouts = mockMvc.perform(get("/health").param("tab", "allenamenti").header("HX-Request", "true")).andExpect(status().isOk())
+                .andExpect(header().string("HX-Push-Url", "/health?tab=allenamenti"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(workouts).contains("kcal attive", "role=\"tablist\"").doesNotContain("<html", "Escludi");
 

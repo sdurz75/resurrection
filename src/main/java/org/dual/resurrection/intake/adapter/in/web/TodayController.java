@@ -49,7 +49,6 @@ public class TodayController {
     private static final String DAY_FRAGMENT = "fragments/app/today :: day";
     /** Il contenitore del fragment del giorno nella pagina: bersaglio (innerHTML) delle schede delle parti del giorno. */
     static final String DAY_SLOT = "today-day-slot";
-    private static final String ENTRIES_FRAGMENT = "fragments/app/today :: entriesBody";
     /** Registrazioni per pagina nell'elenco del giorno. */
     static final int PAGE_SIZE = 10;
     /** Le parti del giorno, in ordine: suffissi delle chiavi {@code today.part.*}. */
@@ -92,9 +91,9 @@ public class TodayController {
         LocalDate day = parseDate(date);
         fillDay(model, day, null, active, page, part);
         if (DAY_SLOT.equals(htmxTarget)) {
-            // le schede delle parti del giorno: solo il fragment del giorno, senza ricaricare la pagina (e senza spostarla su mobile); l'indirizzo
-            // si aggiorna (senza una voce in piu' nella cronologia) cosi' un ricaricamento riapre la stessa parte
-            String url = request.getContextPath() + "/?tab=" + active + (day.equals(intake.today()) ? "" : "&date=" + day) + "&part=" + model.getAttribute("part");
+            // schede delle parti del giorno e paginazione: solo il fragment del giorno, senza ricaricare la pagina (e senza spostarla su mobile);
+            // l'indirizzo si aggiorna (senza una voce in piu' nella cronologia) cosi' un ricaricamento riapre la stessa parte e la stessa pagina
+            String url = request.getContextPath() + dayPath(day, active, (String) model.getAttribute("part")) + (page == null ? "" : "&page=" + model.getAttribute("currentPage"));
             response.setHeader("HX-Replace-Url", url);
             return DAY_FRAGMENT;
         }
@@ -152,14 +151,6 @@ public class TodayController {
                       @RequestParam(required = false) Integer page, @RequestParam(required = false) String part, Model model) {
         fillDay(model, parseDate(date), null, tab, page, part);
         return DAY_FRAGMENT;
-    }
-
-    /** Una pagina dell'elenco delle registrazioni del giorno (la richiede la paginazione, che ne sostituisce il contenuto). */
-    @GetMapping("/today/entries")
-    public String entries(@RequestParam(required = false) String date, @RequestParam(required = false) String tab,
-                          @RequestParam(required = false) Integer page, @RequestParam(required = false) String part, Model model) {
-        fillDay(model, parseDate(date), null, tab, page, part);
-        return ENTRIES_FRAGMENT;
     }
 
     @PostMapping("/intake")
@@ -224,6 +215,11 @@ public class TodayController {
         return DAY_FRAGMENT;
     }
 
+    /** L'indirizzo della pagina Oggi su un giorno, una scheda e una parte del giorno (la data solo se non e' oggi), senza context path. */
+    private String dayPath(LocalDate day, String tab, String part) {
+        return "/?tab=" + tab + (day.equals(intake.today()) ? "" : "&date=" + day) + "&part=" + part;
+    }
+
     private void fillDay(Model model, LocalDate day, String error, String tab, Integer requestedPage, String requestedPart) {
         model.addAttribute("tab", TAB_LOG.equals(tab) ? TAB_LOG : TAB_SUMMARY);
         Locale locale = LocaleContextHolder.getLocale();
@@ -262,7 +258,8 @@ public class TodayController {
         model.addAttribute("hasPrevious", currentPage > 1);
         model.addAttribute("hasNext", currentPage < totalPages);
         model.addAttribute("pageNumbers", PaginationSupport.window(currentPage, totalPages));
-        model.addAttribute("entriesPath", "/today/entries?date=" + day + "&tab=" + (TAB_LOG.equals(tab) ? TAB_LOG : TAB_SUMMARY) + "&part=" + part);
+        // la paginazione sostituisce tutto il giorno (#today-day-slot), cosi' anche il suo aggiornamento automatico resta sulla pagina scelta
+        model.addAttribute("entriesPath", dayPath(day, TAB_LOG.equals(tab) ? TAB_LOG : TAB_SUMMARY, part));
         Map<Long, String> photos = new java.util.HashMap<>();
         for (Food food : foods.search("", 200)) {
             if (food.getPhotoFilename() != null) {

@@ -35,7 +35,7 @@
     </th:block>
 </div>
 
-<!-- Una pagina dell'elenco: la restituisce anche GET /today/entries, e la paginazione ne sostituisce il contenuto (innerHTML di #today-entries). -->
+<!-- Una pagina dell'elenco. La paginazione sostituisce tutto il giorno (innerHTML di #today-day-slot): cosi' il suo hx-get resta sulla pagina scelta. -->
 <th:block th:fragment="entriesBody">
     <p th:if="${#lists.isEmpty(entries)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{today.entries.empty}">Niente.</p>
     <ul th:unless="${#lists.isEmpty(entries)}" class="m-0 list-none p-0">
@@ -52,7 +52,7 @@
         </li>
         </th:block>
     </ul>
-    <div th:replace="~{fragments/core/pagination :: nav(${entriesPath}, '#today-entries', ${currentPage}, ${totalPages}, ${hasPrevious}, ${hasNext}, ${pageNumbers}, null, ${totalElements}, ${pageSize})}"></div>
+    <div th:replace="~{fragments/core/pagination :: nav(${entriesPath}, '#today-day-slot', ${currentPage}, ${totalPages}, ${hasPrevious}, ${hasNext}, ${pageNumbers}, null, ${totalElements}, ${pageSize})}"></div>
 </th:block>
 
 </body>
