@@ -26,7 +26,7 @@
             <th:block th:replace="~{fragments/core/tabs :: list(extraClass='side mb-4 md:mb-0 md:border-b-0', body=~{::#today-part-tabs})}">
                 <th:block id="today-part-tabs">
                     <th:block th:each="p : ${partTabs}" th:with="partLabel=#{|today.part.${p.key}|}">
-                        <a th:replace="~{fragments/core/tabs :: tab(text=|${partLabel} (${p.value})|, href=@{/(tab=${tab},date=${isToday} ? null : ${dateIso},part=${p.key})}, hxTarget=null, selected=${p.key == part}, compact=false)}">Mattina</a>
+                        <a th:replace="~{fragments/core/tabs :: tab(text=|${partLabel} (${p.value})|, href=@{/(tab=${tab},date=${isToday} ? null : ${dateIso},part=${p.key})}, hxTarget='#today-day-slot', selected=${p.key == part}, compact=false)}">Mattina</a>
                     </th:block>
                 </th:block>
             </th:block>

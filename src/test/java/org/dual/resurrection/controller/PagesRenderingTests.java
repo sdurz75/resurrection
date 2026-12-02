@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -104,6 +105,18 @@ class PagesRenderingTests {
         String fragment = mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", String.valueOf(pasta.getId())).param("quantity", "50")
                 .param("when", "evening")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(fragment).contains("20:00 · 50 g");
+    }
+
+    @Test
+    void aPartOfTheDayTabSwapsOnlyTheDay() throws Exception {
+        String page = mockMvc.perform(get("/").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("id=\"today-day-slot\"", "hx-target=\"#today-day-slot\"");
+
+        String fragment = mockMvc.perform(get("/").param("tab", "riepilogo").param("part", "evening")
+                        .header("HX-Request", "true").header("HX-Target", "today-day-slot"))
+                .andExpect(status().isOk()).andExpect(header().string("HX-Replace-Url", "/?tab=riepilogo&part=evening"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(fragment).contains("id=\"today-day\"", "part=evening").doesNotContain("<html", "id=\"today-day-slot\"");
     }
 
     @Test

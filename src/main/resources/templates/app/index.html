@@ -97,11 +97,11 @@
         </div>
     </th:block>
 
-    <div th:replace="~{fragments/app/today :: day}"></div>
+    <div id="today-day-slot"><div th:replace="~{fragments/app/today :: day}"></div></div>
     </th:block>
 
     <th:block th:unless="${tab == 'registra'}">
-        <div th:replace="~{fragments/app/today :: day}"></div>
+        <div id="today-day-slot"><div th:replace="~{fragments/app/today :: day}"></div></div>
     </th:block>
 
     <th:block th:replace="~{fragments/core/events-attention :: card(events=${attention})}"></th:block>

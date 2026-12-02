@@ -25,6 +25,8 @@ import org.dual.resurrection.intake.port.in.IIntakeLog;
 import org.dual.resurrection.meal.domain.MealSummary;
 import org.dual.resurrection.meal.port.in.IMeals;
 import org.dual.resurrection.shared.adapter.in.web.Decimals;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -45,6 +47,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class TodayController {
 
     private static final String DAY_FRAGMENT = "fragments/app/today :: day";
+    /** Il contenitore del fragment del giorno nella pagina: bersaglio (innerHTML) delle schede delle parti del giorno. */
+    static final String DAY_SLOT = "today-day-slot";
     private static final String ENTRIES_FRAGMENT = "fragments/app/today :: entriesBody";
     /** Registrazioni per pagina nell'elenco del giorno. */
     static final int PAGE_SIZE = 10;
@@ -81,9 +85,19 @@ public class TodayController {
 
     @GetMapping("/")
     public String page(@RequestParam(required = false) String date, @RequestParam(required = false) String tab,
-                       @RequestParam(required = false) Integer page, @RequestParam(required = false) String part, Model model) {
+                       @RequestParam(required = false) Integer page, @RequestParam(required = false) String part, Model model,
+                       @RequestHeader(value = "HX-Target", required = false) String htmxTarget, HttpServletRequest request,
+                       HttpServletResponse response) {
         String active = TAB_SUMMARY.equals(tab) ? TAB_SUMMARY : TAB_LOG;
-        fillDay(model, parseDate(date), null, active, page, part);
+        LocalDate day = parseDate(date);
+        fillDay(model, day, null, active, page, part);
+        if (DAY_SLOT.equals(htmxTarget)) {
+            // le schede delle parti del giorno: solo il fragment del giorno, senza ricaricare la pagina (e senza spostarla su mobile); l'indirizzo
+            // si aggiorna (senza una voce in piu' nella cronologia) cosi' un ricaricamento riapre la stessa parte
+            String url = request.getContextPath() + "/?tab=" + active + (day.equals(intake.today()) ? "" : "&date=" + day) + "&part=" + model.getAttribute("part");
+            response.setHeader("HX-Replace-Url", url);
+            return DAY_FRAGMENT;
+        }
         Map<String, String> foodOptions = new LinkedHashMap<>();
         for (Food food : foods.search("", 200)) {
             if (food.isLogByWeight()) {
