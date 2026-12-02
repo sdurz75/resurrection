@@ -70,6 +70,19 @@ class JpaIntakeStore implements IIntakeStore {
     }
 
     @Override
+    public List<Intake> recentFoodEntries(int limit) {
+        // l'ultima registrazione di ciascun cibo (fuori dai pasti), dalla piu' recente: da li' si legge l'ultima quantita'
+        java.util.Map<Long, Intake> latest = new java.util.LinkedHashMap<>();
+        for (Intake entry : repository.recentStandalone(owner(), PageRequest.of(0, limit * 10))) {
+            latest.putIfAbsent(entry.getFoodId(), entry);
+            if (latest.size() >= limit) {
+                break;
+            }
+        }
+        return List.copyOf(latest.values());
+    }
+
+    @Override
     public List<LocalDate> loggedDaysSince(LocalDate from) {
         return repository.loggedDaysSince(owner(), from);
     }

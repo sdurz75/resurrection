@@ -36,6 +36,9 @@ interface IntakeRepository extends JpaRepository<Intake, Long> {
     @Query("select i.mealId from Intake i where i.ownerKey = :owner and i.mealId is not null group by i.mealId order by max(i.eatenAt) desc, i.mealId desc")
     List<Long> recentMealIds(@Param("owner") String owner, Pageable page);
 
+    @Query("select i from Intake i where i.ownerKey = :owner and i.mealId is null and i.foodId is not null order by i.eatenAt desc, i.id desc")
+    List<Intake> recentStandalone(@Param("owner") String owner, Pageable page);
+
     @Query("select distinct i.localDate from Intake i where i.ownerKey = :owner and i.localDate >= :from order by i.localDate desc")
     List<LocalDate> loggedDaysSince(@Param("owner") String owner, @Param("from") LocalDate from);
 

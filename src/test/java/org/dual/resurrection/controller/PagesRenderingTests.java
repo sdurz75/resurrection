@@ -73,7 +73,7 @@ class PagesRenderingTests {
         assertThat(mockMvc.perform(get("/sw.js")).andExpect(status().isOk()).andReturn().getResponse().getHeader("Cache-Control")).contains("no-cache");
     }
 
-    /** Con la barra in basso dichiarata dall'host, sotto md compaiono le voci Oggi, Pasti e Chat. */
+    /** Con la barra in basso dichiarata dall'host, sotto md compaiono le voci Oggi, Andamento e Chat. */
     @Test
     void theBottomBarOffersTheTrackerEntries() throws Exception {
         String body = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -160,14 +160,27 @@ class PagesRenderingTests {
         var meal = meals.create("Pranzo tipo");
         meals.addItem(meal.getId(), pasta.getId(), new BigDecimal("80"));
 
-        assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString()).contains("name=\"mealId\"", "Pranzo tipo");
-        String fragment = mockMvc.perform(post("/intake/meal").header("HX-Request", "true").param("mealId", String.valueOf(meal.getId())).param("multiplier", ""))
+        // una sola selezione per cibi e pasti: il pasto e' un'opzione della stessa select e non c'e' piu' un secondo modulo
+        String home = mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString();
+        assertThat(home).contains("value=\"m" + meal.getId() + "\"", "Pasto: Pranzo tipo").doesNotContain("name=\"mealId\"");
+        String fragment = mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", "m" + meal.getId()).param("quantity", ""))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(fragment).contains("Pasta", "280");
 
         // dopo l'uso il pasto diventa una scorciatoia a un tocco
         assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString())
                 .contains("hx-post=\"/intake/meal?mealId=" + meal.getId());
+    }
+
+    @Test
+    @Transactional
+    void aFoodLoggedAloneBecomesAShortcutWithItsLastQuantity() throws Exception {
+        Food pasta = foods.save(new FoodDraft(null, "Pasta", FoodUnit.G, new Nutrients(new BigDecimal("350"), BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE,
+                BigDecimal.ONE), FoodSource.MANUAL, null));
+        mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", String.valueOf(pasta.getId())).param("quantity", "80")).andExpect(status().isOk());
+
+        assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString())
+                .contains("Cibi frequenti", "Pasta · 80 g", "pines-select:sync", "data-quantity=\"80\"");
     }
 
     @Test

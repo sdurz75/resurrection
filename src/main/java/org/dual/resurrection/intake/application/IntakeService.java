@@ -119,6 +119,12 @@ public class IntakeService implements IIntakeLog {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Intake> recentFoodEntries(int limit) {
+        return store.recentFoodEntries(limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Long> recentMealIds(int limit) {
         return store.recentMealIds(limit);
     }

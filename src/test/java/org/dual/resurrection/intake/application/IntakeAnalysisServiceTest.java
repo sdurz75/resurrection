@@ -39,6 +39,11 @@ class IntakeAnalysisServiceTest {
         }
 
         @Override
+        public List<org.dual.resurrection.intake.domain.Intake> recentFoodEntries(int limit) {
+            return List.of();
+        }
+
+        @Override
         public List<Long> recentMealIds(int limit) {
             return List.of();
         }

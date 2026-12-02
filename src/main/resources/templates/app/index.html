@@ -41,6 +41,29 @@
                 <span th:text="#{today.add.noFoods}">Non hai ancora cibi.</span>
                 <a th:href="@{/crud/food-catalog}" th:text="#{today.add.createFood}">Crea il primo cibo</a>
             </p>
+            <!-- Scorciatoie a un tocco: pasti e cibi in due gruppi con la loro etichetta, divisi da una linea. -->
+            <div th:if="${!#maps.isEmpty(recentMeals) or !#lists.isEmpty(recentFoods)}" class="mb-4 flex flex-col divide-y divide-line dark:divide-line-dark">
+                <div th:unless="${#maps.isEmpty(recentMeals)}" class="flex flex-col gap-2 py-3 first:pt-0">
+                    <span class="text-caption uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark" th:text="#{today.shortcuts.meals}">Pasti</span>
+                    <div class="flex flex-wrap gap-2">
+                        <th:block th:each="m : ${recentMeals}">
+                            <button th:replace="~{fragments/core/button :: neutral(type='button', text=${m.value}, hxGet=null, hxPost=@{/intake/meal(mealId=${m.key},date=${dateIso},tab='registra')}, hxTarget='#today-day', hxSwap='outerHTML', extraClass=null, size=null)}">Pasto</button>
+                        </th:block>
+                    </div>
+                </div>
+                <div th:unless="${#lists.isEmpty(recentFoods)}" class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+                    <span class="text-caption uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark" th:text="#{today.shortcuts.foods}">Cibi</span>
+                    <div class="flex flex-wrap gap-2">
+                        <!-- Il tocco non registra: compila la selezione e la quantita' dell'ultima volta e porta il cursore sulla quantita' (per correggerla e confermare). -->
+                        <th:block th:each="f : ${recentFoods}">
+                            <span class="contents" x-data th:data-food="${f.id}" th:data-quantity="${f.quantity}"
+                                  x-on:click="const s = document.getElementById('intake-food'); s.value = $el.dataset.food; s.dispatchEvent(new Event('pines-select:sync')); const q = document.getElementById('intake-quantity'); q.value = $el.dataset.quantity; q.dispatchEvent(new Event('clear-field:sync')); q.focus(); q.select()">
+                                <button th:replace="~{fragments/core/button :: neutral(type='button', text=${f.label}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size=null)}">Cibo</button>
+                            </span>
+                        </th:block>
+                    </div>
+                </div>
+            </div>
             <form th:unless="${#maps.isEmpty(foodOptions)}" th:action="@{/intake}" method="post" th:hx-post="@{/intake}" hx-target="#today-day" hx-swap="outerHTML"
                   hx-on::after-request="this.querySelector('[name=quantity]').value = ''" class="flex flex-wrap items-end gap-3">
                 <input type="hidden" name="date" th:value="${dateIso}">
@@ -70,47 +93,6 @@
                     </div>
                 </div>
                 <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)}">Aggiungi</button>
-            </form>
-        </div>
-    </th:block>
-
-    <th:block th:replace="~{fragments/core/card :: section(title=#{today.meals.title}, body=~{::#today-meals-body}, href=null, linkText=null)}">
-        <div id="today-meals-body">
-            <p th:if="${#maps.isEmpty(mealOptions)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{today.meals.none}">Nessun pasto.</p>
-            <div th:unless="${#maps.isEmpty(recentMeals)}" class="mb-3 flex flex-wrap gap-2">
-                <th:block th:each="m : ${recentMeals}">
-                    <button th:replace="~{fragments/core/button :: neutral(type='button', text=${m.value}, hxGet=null, hxPost=@{/intake/meal(mealId=${m.key},date=${dateIso},tab='registra')}, hxTarget='#today-day', hxSwap='outerHTML', extraClass=null, size=null)}">Pasto</button>
-                </th:block>
-            </div>
-            <form th:unless="${#maps.isEmpty(mealOptions)}" th:action="@{/intake/meal}" method="post" th:hx-post="@{/intake/meal}" hx-target="#today-day" hx-swap="outerHTML"
-                  hx-on::after-request="this.querySelector('[name=multiplier]').value = ''" class="flex flex-wrap items-end gap-3">
-                <input type="hidden" name="date" th:value="${dateIso}">
-                <input type="hidden" name="tab" value="registra">
-                <div class="min-w-48 flex-1">
-                    <label for="intake-meal" class="mt-0" th:text="#{today.meals.select}">Pasto</label>
-                    <div class="relative" x-data="pinesSelect" x-bind="root" data-searchable>
-                        <select id="intake-meal" name="mealId" class="sr-only" tabindex="-1" aria-hidden="true" required>
-                            <option th:each="option : ${mealOptions}" th:value="${option.key}" th:text="${option.value}">Pasto</option>
-                        </select>
-                        <div th:replace="~{fragments/core/select :: ui}"></div>
-                    </div>
-                </div>
-                <div class="w-24">
-                    <label for="intake-multiplier" class="mt-0" th:text="#{today.meals.multiplier}">Volte</label>
-                    <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#intake-multiplier}, clearable=true, title=null)}">
-                        <input type="text" inputmode="decimal" id="intake-multiplier" name="multiplier" placeholder="1" autocomplete="off">
-                    </th:block>
-                </div>
-                <div th:if="${isToday}" class="w-40">
-                    <label for="intake-meal-when" class="mt-0" th:text="#{today.when.label}">Quando</label>
-                    <div class="relative" x-data="pinesSelect" x-bind="root">
-                        <select id="intake-meal-when" name="when" class="sr-only" tabindex="-1" aria-hidden="true">
-                            <option th:each="option : ${whenOptions}" th:value="${option.key}" th:text="${option.value}">Adesso</option>
-                        </select>
-                        <div th:replace="~{fragments/core/select :: ui}"></div>
-                    </div>
-                </div>
-                <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)}">Registra</button>
             </form>
         </div>
     </th:block>

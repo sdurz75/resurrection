@@ -32,6 +32,9 @@ public interface IIntakeStore {
     /** Gli id dei pasti registrati piu' di recente (dal piu' recente), senza doppioni, al massimo {@code limit}. */
     List<Long> recentMealIds(int limit);
 
+    /** L'ultima registrazione di ciascun cibo preso da solo (non dentro un pasto), dalla piu' recente, al massimo {@code limit}. */
+    List<Intake> recentFoodEntries(int limit);
+
     /** I giorni con registrazioni da {@code from} in poi, dal piu' recente. */
     List<LocalDate> loggedDaysSince(LocalDate from);
 

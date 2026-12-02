@@ -52,11 +52,14 @@ public class TodayController {
     static final List<String> PARTS = List.of("morning", "lunch", "afternoon", "evening");
     /** Nel select del cibo, {@code p<id>} e' una porzione con nome; un numero solo e' il cibo a peso. */
     static final String PORTION_PREFIX = "p";
+    /** Prefisso del valore di un pasto nella selezione unica di cibi e pasti. */
+    static final String MEAL_PREFIX = "m";
     /** Il momento scelto per «adesso» (valore del campo {@code when}). */
     static final String WHEN_NOW = "now";
     /** L'ora (nel fuso dell'app) a cui si registra una parte del giorno scelta a mano: dentro la sua fascia di {@link #partOfDay}. */
     private static final Map<String, Integer> PART_HOUR = Map.of("morning", 8, "lunch", 13, "afternoon", 17, "evening", 20);
     private static final int RECENT_MEALS = 4;
+    private static final int RECENT_FOODS = 6;
     static final String TAB_LOG = "registra";
     static final String TAB_SUMMARY = "riepilogo";
 
@@ -98,13 +101,14 @@ public class TodayController {
                         + portion.getAmount().stripTrailingZeros().toPlainString() + " " + food.getUnit().symbol() + ")");
             }
         }
-        model.addAttribute("foodOptions", foodOptions);
-        model.addAttribute("whenOptions", whenOptions());
+        // una sola selezione per cibi, porzioni e pasti: i pasti hanno il prefisso MEAL_PREFIX
         Map<String, String> mealOptions = new LinkedHashMap<>();
         for (MealSummary summary : meals.list()) {
             mealOptions.put(String.valueOf(summary.meal().getId()), summary.meal().getName());
+            foodOptions.put(MEAL_PREFIX + summary.meal().getId(), messages.get("today.add.mealOption", summary.meal().getName()));
         }
-        model.addAttribute("mealOptions", mealOptions);
+        model.addAttribute("foodOptions", foodOptions);
+        model.addAttribute("whenOptions", whenOptions());
         // le scorciatoie a un tocco: solo i pasti usati piu' di recente (e che esistono ancora)
         Map<Long, String> recentMeals = new LinkedHashMap<>();
         for (Long id : intake.recentMealIds(RECENT_MEALS)) {
@@ -114,6 +118,16 @@ public class TodayController {
             }
         }
         model.addAttribute("recentMeals", recentMeals);
+        // le scorciatoie dei cibi: compilano il modulo con l'ultima quantita' usata (il cibo deve essere nella selezione)
+        List<Map<String, String>> recentFoods = new java.util.ArrayList<>();
+        for (org.dual.resurrection.intake.domain.Intake entry : intake.recentFoodEntries(RECENT_FOODS)) {
+            if (foodOptions.containsKey(String.valueOf(entry.getFoodId()))) {
+                String quantity = entry.getQuantity().stripTrailingZeros().toPlainString();
+                recentFoods.add(Map.of("id", String.valueOf(entry.getFoodId()), "quantity", quantity,
+                        "label", entry.getFoodName() + " · " + quantity + " " + entry.getUnit().symbol()));
+            }
+        }
+        model.addAttribute("recentFoods", recentFoods);
         model.addAttribute("attention", systemEvents.unseen().latest());
         return "app/index";
     }
@@ -141,7 +155,10 @@ public class TodayController {
         LocalDate day = parseDate(date);
         String error = null;
         try {
-            if (food.strip().startsWith(PORTION_PREFIX)) {
+            if (food.strip().startsWith(MEAL_PREFIX)) {
+                BigDecimal times = quantity.isBlank() ? BigDecimal.ONE : Decimals.parse(quantity);
+                intake.logMeal(parseId(food.strip().substring(1)), times, eatenAt(day, when), IntakeSource.UI);
+            } else if (food.strip().startsWith(PORTION_PREFIX)) {
                 logPortion(parseId(food.strip().substring(1)), quantity, eatenAt(day, when));
             } else {
                 intake.logFood(parseId(food), Decimals.parse(quantity), eatenAt(day, when), IntakeSource.UI);

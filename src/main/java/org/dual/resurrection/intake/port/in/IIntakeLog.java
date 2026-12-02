@@ -38,6 +38,9 @@ public interface IIntakeLog {
     /** Oggi nel fuso dell'app. */
     LocalDate today();
 
+    /** L'ultima registrazione di ciascun cibo preso da solo (non dentro un pasto), dalla piu' recente: le scorciatoie dei cibi, con l'ultima quantita'. */
+    List<Intake> recentFoodEntries(int limit);
+
     /** Gli id dei pasti registrati piu' di recente (dal piu' recente), al massimo {@code limit}: sono le scorciatoie da proporre. */
     List<Long> recentMealIds(int limit);
 
