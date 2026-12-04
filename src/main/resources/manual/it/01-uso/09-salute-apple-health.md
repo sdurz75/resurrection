@@ -35,7 +35,9 @@ Il bilancio è **calorie assunte meno consumate**, solo nei giorni che hanno sia
 
 ## Allenamenti e carico
 
-Nella scheda **Allenamenti** vedi, per ognuno, durata, calorie attive e sforzo (da 1 a 10). Lo sforzo con l'asterisco è stimato dall'orologio, quello senza l'hai indicato tu, e vale il tuo. Il **carico di allenamento** è una stima ispirata a quella di Apple, non lo stesso valore: sforzo per minuti, con la media degli ultimi 7 giorni confrontata a quella degli ultimi 28. Servono 28 giorni di allenamenti; quelli senza sforzo non sono contati.
+Nella scheda **Allenamenti** vedi, per ognuno, durata, calorie attive e sforzo (da 1 a 10). Lo sforzo con l'asterisco è stimato dall'orologio, quello senza l'hai indicato tu, e vale il tuo. Il **carico di allenamento**, nella scheda omonima di Andamento, è una stima ispirata a quella di Apple, non lo stesso valore: sforzo per minuti, con la media degli ultimi 7 giorni confrontata a quella degli ultimi 28. Servono 28 giorni di allenamenti; quelli senza sforzo non sono contati.
+
+Nella scheda **Carico di allenamento** di Andamento trovi due grafici: il carico per giorno (per settimana oltre i 90 giorni) e la media giornaliera a 7 e a 28 giorni. Coi chip scegli il periodo e, se vuoi, un solo tipo di allenamento («Tutti» li somma). La linea tratteggiata è il consumo calorico medio del periodo (attivo più a riposo, dai giorni di Apple Health che contano): resta sempre sul grafico, qualunque tipo scegli, e si legge sull'asse destro in kcal. Prima del primo allenamento importato non c'è dato; dopo, un giorno senza allenamenti vale zero.
 
 ## Corpo nel tempo
 

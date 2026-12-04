@@ -30,14 +30,6 @@
         </div>
     </th:block>
 
-    <th:block th:replace="~{fragments/core/card :: section(title=#{health.load.title}, body=~{::#health-load}, href=null, linkText=null)}">
-        <div id="health-load" class="flex flex-col gap-1">
-            <p class="m-0" th:text="${loadText}">Carico stabile.</p>
-            <p th:if="${loadNote}" class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="${loadNote}">2 allenamenti senza sforzo.</p>
-            <p class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{health.load.note}">Stima.</p>
-        </div>
-    </th:block>
-
     <div id="health-listing"><div th:replace="~{fragments/app/health-listing :: listing}"></div></div>
 </div>
 </body>

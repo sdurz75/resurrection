@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Il corpo della scheda «Carico di allenamento» (pagina intera e risposta htmx dei chip). Variabili: window, windows, type, types, charts, weekly, hasWorkouts, burnedSummary, withoutEffort, loadText, loadNote. -->
+<div th:fragment="panel" id="load-panel" class="flex flex-col gap-4">
+    <th:block th:replace="~{fragments/core/card :: section(title=#{health.load.title}, body=~{::#load-now}, href=null, linkText=null)}">
+        <div id="load-now" class="flex flex-col gap-1">
+            <p class="m-0" th:text="${loadText}">Carico stabile.</p>
+            <p th:if="${loadNote}" class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="${loadNote}">2 allenamenti senza sforzo.</p>
+            <p class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{health.load.note}">Stima.</p>
+        </div>
+    </th:block>
+
+    <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <th:block th:each="w : ${windows}">
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/training-load(days=${w.key},type=${type})}, text=${w.label}, selected=${w.selected}, hxTarget='#load')}">90 giorni</a>
+        </th:block>
+    </div>
+    <!-- Tutti gli allenamenti o un solo tipo: il tipo scelto filtra il carico, non il consumo calorico (la linea tratteggiata resta). -->
+    <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <th:block th:each="t : ${types}">
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/training-load(days=${window},type=${t.key})}, text=${t.label}, selected=${t.selected}, hxTarget='#load')}">Tutti</a>
+        </th:block>
+    </div>
+
+    <p th:unless="${hasWorkouts}" class="m-0 text-ink-muted dark:text-ink-muted-dark">
+        <span th:text="#{load.noData}">Nessun allenamento nel periodo.</span>
+        <a th:href="@{/health(tab='allenamenti')}" th:text="#{load.import}">Importa da Apple Health</a>
+    </p>
+
+    <th:block th:replace="~{fragments/core/card :: section(title=#{load.charts.title}, body=~{::#load-charts}, href=null, linkText=null)}">
+        <div id="load-charts" class="flex flex-col gap-5">
+            <th:block th:each="c, i : ${charts}">
+                <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3 text-small">
+                        <span class="font-semibold" th:text="${c.title}">Carico per giorno</span>
+                        <span class="text-ink-muted dark:text-ink-muted-dark" th:text="${c.summary}">3 allenamenti, carico totale 450</span>
+                    </div>
+                    <div th:replace="~{fragments/app/chart :: chart(id=${'load-chart-' + i.index}, spec=${c.chart}, desc=${c.desc}, list=true)}"></div>
+                </div>
+            </th:block>
+            <p th:if="${burnedSummary}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="${burnedSummary}">Consumo medio.</p>
+            <p th:unless="${burnedSummary}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{load.burned.none}">Nessun consumo.</p>
+            <p class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{load.axis.note}">Asse sinistro: carico.</p>
+            <p th:if="${weekly}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{load.weekly}">Medie di settimana.</p>
+            <p th:if="${withoutEffort > 0}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{health.load.withoutEffort(${withoutEffort})}">Senza sforzo.</p>
+        </div>
+    </th:block>
+</div>
+
+</body>
+</html>

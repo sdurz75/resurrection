@@ -19,7 +19,6 @@ import org.dual.resurrection.health.domain.HealthDay;
 import org.dual.resurrection.health.domain.HealthImportException;
 import org.dual.resurrection.health.domain.HealthWorkout;
 import org.dual.resurrection.health.domain.ImportSummary;
-import org.dual.resurrection.health.domain.TrainingLoad;
 import org.dual.resurrection.health.port.in.IHealth;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,8 +33,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * La salute ({@code /health}): l'import da Apple Health (Health Auto Export, JSON) e cio' che ne viene: energia consumata, passi, peso, sonno, allenamenti e
- * carico stimato; giorni e allenamenti stanno in due schede, ciascuna paginata (30 righe per pagina). Il file si legge in streaming e non si conserva; nessun valore finisce nei log o negli eventi.
+ * La salute ({@code /health}): l'import da Apple Health (Health Auto Export, JSON) e cio' che ne viene: energia consumata, passi, peso, sonno e allenamenti; giorni e allenamenti stanno in due schede, ciascuna paginata (30 righe per pagina). Il file si legge in streaming e non si conserva; nessun valore finisce nei log o negli eventi.
  */
 @Controller
 @RequiresPermission(permission = "tracker:use")
@@ -171,7 +169,6 @@ public class HealthController {
                                 + (w.isEffortByUser() ? "" : " *"), w.load() == null ? "—" : w.load().toPlainString()));
             }
         }
-        TrainingLoad load = health.trainingLoad();
         model.addAttribute("tab", tab);
         model.addAttribute("basePath", "/health?tab=" + tab);
         model.addAttribute("currentPage", currentPage);
@@ -183,8 +180,6 @@ public class HealthController {
         model.addAttribute("pageSize", PAGE_SIZE);
         model.addAttribute("rows", rows);
         model.addAttribute("workouts", workouts);
-        model.addAttribute("loadText", loadText(load, locale));
-        model.addAttribute("loadNote", load.withoutEffort() > 0 ? messages.get("health.load.withoutEffort", load.withoutEffort()) : null);
         model.addAttribute("result", result);
         model.addAttribute("error", error);
     }
@@ -199,16 +194,6 @@ public class HealthController {
 
     private static <T> List<T> slice(List<T> all, int page) {
         return all.subList(Math.min((page - 1) * PAGE_SIZE, all.size()), Math.min(page * PAGE_SIZE, all.size()));
-    }
-
-    /** Il carico come TESTO (mai solo un colore): media giornaliera 7 contro 28 giorni e il loro rapporto, o «dati insufficienti». */
-    private String loadText(TrainingLoad load, Locale locale) {
-        if (!load.enoughHistory() || load.ratio() == null) {
-            return messages.get("health.load.notEnough", one(load.acuteDaily(), locale));
-        }
-        String key = load.ratio().compareTo(new BigDecimal("1.3")) > 0 ? "health.load.high"
-                : load.ratio().compareTo(new BigDecimal("0.8")) < 0 ? "health.load.low" : "health.load.steady";
-        return messages.get(key, one(load.acuteDaily(), locale), one(load.chronicDaily(), locale), load.ratio().toPlainString());
     }
 
     private static String kcal(BigDecimal value, Locale locale) {

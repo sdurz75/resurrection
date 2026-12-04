@@ -93,7 +93,10 @@ class HealthFlowTest {
         String page = mockMvc.perform(multipart("/health/import").file(new MockMultipartFile("file", "export.json", "application/json",
                 AutoExportFixtures.sampleBytes()))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(page).contains("aria-label=\"Percorso\"", "Importati 2 giorni e 3 allenamenti", "Carico di allenamento", "Dati insufficienti");
+        assertThat(page).contains("aria-label=\"Percorso\"", "Importati 2 giorni e 3 allenamenti").doesNotContain("Carico di allenamento");
+        // la stima del carico sta nella scheda di Andamento
+        assertThat(mockMvc.perform(get("/training-load")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("aria-label=\"Percorso\"", "role=\"tab\"", "Carico di allenamento", "Dati insufficienti", "href=\"/trends\"");
 
         String bad = mockMvc.perform(multipart("/health/import").file(new MockMultipartFile("file", "x.json", "application/json",
                 "{\"data\": [".getBytes(StandardCharsets.UTF_8)))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

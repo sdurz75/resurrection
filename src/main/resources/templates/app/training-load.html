@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="#{health.load.title}">Carico di allenamento</title>
+</head>
+<body>
+<div layout:fragment="breadcrumbs">
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath='/trends', parentText=#{dashboard.title}, current=#{health.load.title})}"></nav>
+</div>
+
+<!-- Terza scheda di Andamento: il carico di allenamento stimato dagli allenamenti importati in Salute, con i grafici per tipo. -->
+<div layout:fragment="content" class="flex flex-col gap-4">
+    <h1 class="m-0" th:text="#{dashboard.title}">Andamento</h1>
+    <th:block th:replace="~{fragments/app/trend-tabs :: bar(active='load')}"></th:block>
+    <!-- I chip sostituiscono il corpo con htmx e aggiornano l'indirizzo (hx-push-url si eredita). -->
+    <div id="load" hx-push-url="true">
+        <div th:replace="~{fragments/app/training-load :: panel}"></div>
+    </div>
+</div>
+</body>
+</html>
