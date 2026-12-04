@@ -53,4 +53,13 @@ class BarChartTest {
         ChartSpec balance = BarChart.of(days("350", "-420.5", null), null, null, "Bilancio", Locale.ITALY);
         assertThat(balance.series().get(0).values()).containsExactly(new BigDecimal("350"), new BigDecimal("-420.5"), null);
     }
+
+    @Test
+    void theAverageIsADashedReferenceBesideTheGoal() {
+        ChartSpec c = BarChart.of(days("1800", "2200"), new BigDecimal("2000"), "obiettivo", new BigDecimal("2000"), "media 2.000", "Calorie", Locale.ITALY);
+        assertThat(c.average().value()).isEqualByComparingTo("2000");
+        assertThat(c.average().label()).isEqualTo("media 2.000");
+        assertThat(c.json()).contains("\"average\"");
+        assertThat(BarChart.of(days("1"), null, null, "x", Locale.ITALY).average()).isNull();
+    }
 }

@@ -44,15 +44,23 @@ public interface IIntakeLog {
     /** Gli id dei pasti registrati piu' di recente (dal piu' recente), al massimo {@code limit}: sono le scorciatoie da proporre. */
     List<Long> recentMealIds(int limit);
 
-    /** Elimina un consumo; un id inesistente (o altrui) e' un no-op. */
+    /**
+     * Registra un cibo in anagrafica come voce di un pasto ({@code mealName} non nullo: stesso nome e stesso orario = stesso pasto) o da solo ({@code null}).
+     */
+    Intake logFood(long foodId, BigDecimal quantity, String mealName, Instant eatenAt, IntakeSource source);
+
+    /**
+     * Elimina un consumo; se fa parte di un pasto (nome di pasto + orario) elimina TUTTO il pasto, perche' un pasto non si cancella a voci.
+     * Un id inesistente (o altrui) e' un no-op.
+     */
     void delete(long intakeId);
 
     /**
-     * Anteprima del ricalcolo dei consumi di un cibo dal giorno {@code from} in poi coi valori ATTUALI del cibo: non scrive nulla. I consumi liberi o con
+     * Anteprima del ricalcolo dei consumi di un cibo dal giorno {@code from} al giorno {@code to} (estremi compresi) coi valori ATTUALI del cibo: non scrive nulla. I consumi liberi o con
      * un'unita' diversa da quella del cibo non si ricalcolano e sono contati a parte.
      */
-    RecalcPreview previewRecalculation(long foodId, LocalDate from);
+    RecalcPreview previewRecalculation(long foodId, LocalDate from, LocalDate to);
 
     /** Applica il ricalcolo (stesso criterio dell'anteprima) e restituisce l'esito. Registra solo i nutrienti: quantita', data e pasto non cambiano. */
-    RecalcPreview recalculate(long foodId, LocalDate from);
+    RecalcPreview recalculate(long foodId, LocalDate from, LocalDate to);
 }

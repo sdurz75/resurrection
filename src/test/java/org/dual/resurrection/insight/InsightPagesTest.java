@@ -64,23 +64,20 @@ class InsightPagesTest {
     }
 
     @Test
-    void theFiberGoalIsSavedShownInTheFormAndOnTheFiberChart() throws Exception {
+    void theFiberGoalIsFixedShownReadOnlyInTheFormAndOnTheFiberChart() throws Exception {
         eatYesterday(pasta(), "100");
-        mockMvc.perform(post("/goals").param("fiber", "25")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/dashboard"));
-
         assertThat(mockMvc.perform(get("/goals")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-                .contains("name=\"fiber\"", "value=\"25\"");
+                .contains("id=\"goal-fiber\"", "value=\"25\"", "disabled");
         assertThat(mockMvc.perform(get("/dashboard").param("days", "30").param("metric", "fiber")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
                 .contains("\"reference\":{\"value\":25");
         assertThat(mockMvc.perform(get("/").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
                 .contains("obiettivo 25 g");
-        mockMvc.perform(post("/goals").param("fiber", "abc")).andExpect(status().isOk());
     }
 
     @Test
     void theChipsSwapOnlyTheBodyAndTheGoalLineAppearsOnceGoalsAreSet() throws Exception {
         eatYesterday(pasta(), "100");
-        mockMvc.perform(post("/goals").param("kcal", "2000").param("protein", "").param("carbs", "").param("fat", "").param("satFatMax", "20"))
+        mockMvc.perform(post("/goals").param("kcal", "2000").param("protein", "").param("fat", ""))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/dashboard"));
 
         String fragment = mockMvc.perform(get("/dashboard").param("days", "30").param("metric", "satfat").header("HX-Request", "true")
@@ -88,7 +85,7 @@ class InsightPagesTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(fragment).startsWith("<div id=\"dashboard-body\"").doesNotContain("<html");
-        assertThat(fragment).contains("Grassi saturi per giorno (g)", "tetto 20 g", "\"reference\":{\"value\":", "obiettivo 2.000", "aria-current=\"page\"");
+        assertThat(fragment).contains("Grassi saturi per giorno (g)", "tetto 22,2 g", "\"reference\":{\"value\":", "obiettivo 2.000", "aria-current=\"page\"");
         // i chip del nutriente tengono la finestra di 30 giorni come tale, non come date fisse
         assertThat(fragment).contains("href=\"/dashboard?days=30&amp;metric=kcal&amp;grain=day\"");
         // la progressione: tre serie (kcal, proteine, saturi), la media dei precedenti tratteggiata e i tre passi giorno/settimana/mese

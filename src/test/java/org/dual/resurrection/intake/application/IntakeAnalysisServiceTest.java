@@ -69,7 +69,7 @@ class IntakeAnalysisServiceTest {
         }
 
         @Override
-        public List<Intake> findByFoodSince(long foodId, LocalDate from) {
+        public List<Intake> findByFoodBetween(long foodId, LocalDate from, LocalDate to) {
             return List.of();
         }
 

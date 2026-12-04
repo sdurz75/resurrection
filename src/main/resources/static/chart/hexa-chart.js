@@ -20,27 +20,29 @@ function loadChartJs() {
   return loading;
 }
 
-/** La linea dell'obiettivo (tratteggiata, con l'etichetta): opzioni in plugins.hexaReference. */
+/** Le linee di riferimento (tratteggiate, con l'etichetta): opzioni in plugins.hexaReference, una lista. L'obiettivo ha l'etichetta a destra sopra la linea, la media a sinistra sotto. */
 const referencePlugin = {
   id: 'hexaReference',
   afterDatasetsDraw(chart, _args, opts) {
-    if (!opts || opts.value == null) return;
+    if (!opts) return;
     const { ctx, chartArea: { left, right }, scales: { y } } = chart;
-    const py = y.getPixelForValue(opts.value);
-    ctx.save();
-    ctx.strokeStyle = opts.color;
-    ctx.fillStyle = opts.color;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(left, py);
-    ctx.lineTo(right, py);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.textAlign = 'right';
-    ctx.font = '12px ' + opts.font;
-    ctx.fillText(opts.label, right, py - 4);
-    ctx.restore();
+    for (const r of opts.lines) {
+      const py = y.getPixelForValue(r.value);
+      ctx.save();
+      ctx.strokeStyle = r.color;
+      ctx.fillStyle = r.color;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash(r.dash);
+      ctx.beginPath();
+      ctx.moveTo(left, py);
+      ctx.lineTo(right, py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '12px ' + opts.font;
+      ctx.textAlign = r.side;
+      ctx.fillText(r.label, r.side === 'right' ? right : left, r.side === 'right' ? py - 4 : py + 13);
+      ctx.restore();
+    }
   },
 };
 
@@ -154,7 +156,10 @@ class HexaChart extends HTMLElement {
           displayColors: false,
           callbacks: { title: () => '', label: (item) => spec.tips[item.dataIndex] },
         },
-        hexaReference: spec.reference ? { value: Number(spec.reference.value), label: spec.reference.label, color: brand.ink, font } : null,
+        hexaReference: spec.reference || spec.average ? { font, lines: [
+          ...(spec.reference ? [{ value: Number(spec.reference.value), label: spec.reference.label, color: brand.ink, dash: [4, 3], side: 'right' }] : []),
+          ...(spec.average ? [{ value: Number(spec.average.value), label: spec.average.label, color: brand.brand, dash: [1, 4], side: 'left' }] : []),
+        ] } : null,
       },
     };
 

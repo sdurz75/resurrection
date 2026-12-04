@@ -13,13 +13,16 @@ La pagina **Andamento** mostra com'è andata in un periodo: gli ultimi **7**, **
 
 ## Obiettivi
 
-In **Obiettivi** imposti i tuoi valori giornalieri: calorie, proteine, carboidrati e il **tetto** di grassi e grassi saturi. Ognuno è facoltativo: lasciando vuoto un campo l'obiettivo si toglie.
+In **Obiettivi** imposti i tuoi valori giornalieri: calorie, proteine e il **tetto** dei grassi. Ognuno è facoltativo: lasciando vuoto un campo l'obiettivo si toglie.
 
 Nelle medie dell'Andamento ogni valore con un obiettivo riporta l'obiettivo e lo scarto (per esempio «obiettivo 1.800 · +6%»):
 
-- calorie e carboidrati sono **in linea** entro il 10% dall'obiettivo;
+- le **fibre** non si impostano: l'obiettivo è fisso, 25 g al giorno;
+- i **carboidrati** non si impostano: sono il 45% delle calorie obiettivo (1 g = 4 kcal), per esempio 225 g con 2.000 kcal. Il segnale scatta solo oltre il **tetto** del 75% delle calorie (375 g con 2.000 kcal);
+- le calorie sono **in linea** entro il 10% dall'obiettivo;
 - le proteine sono in linea quando raggiungono l'obiettivo;
-- i grassi e i grassi saturi sono un tetto, non un obiettivo: sono segnalati solo quando lo superano.
+- i grassi sono un tetto, non un obiettivo: sono segnalati solo quando lo superano;
+- il tetto dei **grassi saturi** non si imposta: è il 10% delle calorie obiettivo (1 g = 9 kcal), per esempio 22,2 g con 2.000 kcal; senza obiettivo sulle calorie non c'è tetto.
 
 ## Report
 

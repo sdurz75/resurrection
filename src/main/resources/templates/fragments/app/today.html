@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<!-- Il giorno: totali (solo in «Riepilogo») e registrazioni (in entrambe le schede, per correggere subito un errore). Pagina intera (th:replace) e risposta htmx dei POST (variabili del model: date, dateIso, totals, entries, error). -->
+<!-- Il giorno: totali (solo in «Riepilogo») e registrazioni (in entrambe le schede, per correggere subito un errore). Pagina intera (th:replace) e risposta htmx dei POST (variabili del model: date, dateIso, totals, rows, error). -->
 <div th:fragment="day" id="today-day" class="flex flex-col gap-4" th:hx-get="@{/today/day(date=${dateIso},tab=${tab},page=${currentPage},part=${part})}" hx-trigger="tracker-changed from:body, refresh-list from:body"
      hx-swap="outerHTML">
     <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
@@ -13,11 +13,18 @@
         <a th:href="@{/(tab='riepilogo',date=${isToday} ? null : ${dateIso})}" th:text="#{today.summary.open}">Vedi il riepilogo</a>
     </p>
 
-    <div th:unless="${tab == 'registra'}" class="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.kcal}, value=${#numbers.formatDecimal(totals.total.kcal, 1, 0)}, hint=#{today.tile.kcal.hint(${totals.entries})}, href=null, tone='default')}"></th:block>
-        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.protein}, value=|${#numbers.formatDecimal(totals.total.protein, 1, 1)} g|, hint=null, href=null, tone='default')}"></th:block>
-        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.carbs}, value=|${#numbers.formatDecimal(totals.total.carbs, 1, 1)} g|, hint=null, href=null, tone='default')}"></th:block>
-        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.fat}, value=|${#numbers.formatDecimal(totals.total.fat, 1, 1)} g|, hint=#{today.tile.fat.hint(${#numbers.formatDecimal(totals.total.satFat, 1, 1)})}, href=null, tone='default')}"></th:block>
+    <!-- Le tessere dei totali, ognuna col suo traguardo: tetto per calorie, grassi e grassi saturi, obiettivo per proteine, carboidrati e fibre. Senza un obiettivo non c'e' l'indicazione. -->
+    <div th:unless="${tab == 'registra'}" class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6"
+         th:with="kcalCap=${goalTargets.kcal() != null} ? #{today.tile.cap.kcal(${#numbers.formatDecimal(goalTargets.kcal(), 1, 0)})} : null,
+                  proteinGoal=${goalTargets.protein() != null} ? #{today.tile.goal(${#numbers.formatDecimal(goalTargets.protein(), 1, 0)})} : null,
+                  carbsGoal=${goalTargets.carbs() != null} ? #{today.tile.goal(${#numbers.formatDecimal(goalTargets.carbs(), 1, 0)})} : null,
+                  fatCap=${goalTargets.fat() != null} ? #{today.tile.cap(${#numbers.formatDecimal(goalTargets.fat(), 1, 0)})} : null,
+                  satFatCap=${goalTargets.satFatMax() != null} ? #{today.tile.cap(${#numbers.formatDecimal(goalTargets.satFatMax(), 1, 0)})} : null">
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.kcal}, value=${#numbers.formatDecimal(totals.total.kcal, 1, 0)}, hint=${kcalCap}, href=null, tone='default')}"></th:block>
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.protein}, value=|${#numbers.formatDecimal(totals.total.protein, 1, 1)} g|, hint=${proteinGoal}, href=null, tone='default')}"></th:block>
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.carbs}, value=|${#numbers.formatDecimal(totals.total.carbs, 1, 1)} g|, hint=${carbsGoal}, href=null, tone='default')}"></th:block>
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.fat}, value=|${#numbers.formatDecimal(totals.total.fat, 1, 1)} g|, hint=${fatCap}, href=null, tone='default')}"></th:block>
+        <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.satFat}, value=|${#numbers.formatDecimal(totals.total.satFat, 1, 1)} g|, hint=${satFatCap}, href=null, tone='default')}"></th:block>
         <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.fiber}, value=${totals.total.fiber != null} ? |${#numbers.formatDecimal(totals.total.fiber, 1, 1)} g| : '—', hint=${fiberGoal != null} ? #{today.tile.fiber.goal(${#numbers.formatDecimal(fiberGoal, 1, 0)})} : #{today.tile.fiber.hint}, href=null, tone='default')}"></th:block>
     </div>
 
@@ -37,18 +44,26 @@
 
 <!-- Una pagina dell'elenco. La paginazione sostituisce tutto il giorno (innerHTML di #today-day-slot): cosi' il suo hx-get resta sulla pagina scelta. -->
 <th:block th:fragment="entriesBody">
-    <p th:if="${#lists.isEmpty(entries)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{today.entries.empty}">Niente.</p>
-    <ul th:unless="${#lists.isEmpty(entries)}" class="m-0 list-none p-0">
-        <th:block th:each="entry : ${entries}">
+    <p th:if="${#lists.isEmpty(rows)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{today.entries.empty}">Niente.</p>
+    <ul th:unless="${#lists.isEmpty(rows)}" class="m-0 list-none p-0">
+        <th:block th:each="row : ${rows}" th:with="entry=${row.first()}">
         <li class="flex items-center gap-3 border-b border-line py-2 dark:border-line-dark">
-            <img th:if="${entry.foodId != null and photos[entry.foodId] != null}" th:src="@{/images/{name}(name=${photos[entry.foodId]})}" alt="" loading="lazy"
+            <img th:if="${!row.isMeal() and entry.foodId != null and photos[entry.foodId] != null}" th:src="@{/images/{name}(name=${photos[entry.foodId]})}" alt="" loading="lazy"
                  class="size-10 shrink-0 rounded-md object-cover">
             <div class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate" th:text="${entry.foodName}">Cibo</span>
-                <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
-                      th:text="|${#temporals.format(entry.eatenAt, 'HH:mm')} · ${entry.quantity.stripTrailingZeros().toPlainString()} ${entry.unit.symbol()} · ${#numbers.formatDecimal(entry.nutrients().kcal(), 1, 0)} kcal · ${#messages.msgWithParams('today.entry.macros', new java.lang.String[]{#numbers.formatDecimal(entry.nutrients().protein(), 1, 1), #numbers.formatDecimal(entry.nutrients().carbs(), 1, 1), #numbers.formatDecimal(entry.nutrients().fat(), 1, 1), #numbers.formatDecimal(entry.nutrients().satFat(), 1, 1)})}${entry.mealName != null ? ' · ' + entry.mealName : ''}|">250 g · 412 kcal</span>
+                <span class="truncate" th:text="${row.isMeal() ? entry.mealName : entry.foodName}">Cibo</span>
+                <span th:if="${!row.isMeal()}" class="text-caption text-ink-muted dark:text-ink-muted-dark"
+                      th:text="|${#temporals.format(entry.eatenAt, 'HH:mm')} · ${entry.quantity.stripTrailingZeros().toPlainString()} ${entry.unit.symbol()} · ${#numbers.formatDecimal(entry.nutrients().kcal(), 1, 0)} kcal · ${#messages.msgWithParams('today.entry.macros', new java.lang.String[]{#numbers.formatDecimal(entry.nutrients().protein(), 1, 1), #numbers.formatDecimal(entry.nutrients().carbs(), 1, 1), #numbers.formatDecimal(entry.nutrients().fat(), 1, 1), #numbers.formatDecimal(entry.nutrients().satFat(), 1, 1)})}|">250 g · 412 kcal</span>
+                <th:block th:if="${row.isMeal()}" th:with="total=${row.total()}">
+                    <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
+                          th:text="|${#temporals.format(entry.eatenAt, 'HH:mm')} · ${#numbers.formatDecimal(total.kcal(), 1, 0)} kcal · ${#messages.msgWithParams('today.entry.macros', new java.lang.String[]{#numbers.formatDecimal(total.protein(), 1, 1), #numbers.formatDecimal(total.carbs(), 1, 1), #numbers.formatDecimal(total.fat(), 1, 1), #numbers.formatDecimal(total.satFat(), 1, 1)})}|">13:00 · 640 kcal</span>
+                    <ul class="m-0 mt-1 list-none p-0 text-caption text-ink-muted dark:text-ink-muted-dark">
+                        <li th:each="item : ${row.items()}"
+                            th:text="|${item.foodName} · ${item.quantity.stripTrailingZeros().toPlainString()} ${item.unit.symbol()} · ${#numbers.formatDecimal(item.nutrients().kcal(), 1, 0)} kcal|">Pasta · 80 g · 280 kcal</li>
+                    </ul>
+                </th:block>
             </div>
-            <button th:replace="~{fragments/core/button :: danger(type='button', text=#{today.entry.delete}, hxPost=@{/intake/{id}/delete(id=${entry.id},date=${dateIso},tab=${tab},page=${currentPage},part=${part})}, hxDelete=null, hxConfirm=#{today.confirm.delete}, hxSwap='outerHTML', hxTarget='#today-day', extraClass=null, size='sm')}">Elimina</button>
+            <button th:replace="~{fragments/core/button :: danger(type='button', text=#{today.entry.delete}, hxPost=@{/intake/{id}/delete(id=${entry.id},date=${dateIso},tab=${tab},page=${currentPage},part=${part})}, hxDelete=null, hxConfirm=${row.isMeal()} ? #{today.confirm.deleteMeal(${entry.mealName})} : #{today.confirm.delete}, hxSwap='outerHTML', hxTarget='#today-day', extraClass=null, size='sm')}">Elimina</button>
         </li>
         </th:block>
     </ul>

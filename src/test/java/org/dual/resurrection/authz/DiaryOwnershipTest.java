@@ -68,7 +68,7 @@ class DiaryOwnershipTest {
         Meal meal = meals.create("Pranzo " + foodName);
         meals.addItem(meal.getId(), food.getId(), BigDecimal.TEN);
         intake.logFood(food.getId(), new BigDecimal("100"), null, IntakeSource.UI);
-        goals.save(new GoalTargets(new BigDecimal("1800"), null, null, null, null));
+        goals.save(new GoalTargets(new BigDecimal("1800"), null, null));
         return food;
     }
 
@@ -84,7 +84,7 @@ class DiaryOwnershipTest {
         assertThat(meals.list()).isEmpty();
         assertThat(goals.current().isEmpty()).isTrue();
 
-        goals.save(new GoalTargets(new BigDecimal("2500"), null, null, null, null));
+        goals.save(new GoalTargets(new BigDecimal("2500"), null, null));
         actAs("bob", false);
         assertThat(goals.current().kcal()).isEqualByComparingTo("1800");
     }

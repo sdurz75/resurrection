@@ -21,6 +21,12 @@ final class BarChart {
     }
 
     static ChartSpec of(List<Point> points, BigDecimal reference, String referenceLabel, String seriesLabel, Locale locale) {
+        return of(points, reference, referenceLabel, null, null, seriesLabel, locale);
+    }
+
+    /** Come sopra, con in piu' la linea tratteggiata della media del periodo ({@code average} nullo = nessuna). */
+    static ChartSpec of(List<Point> points, BigDecimal reference, String referenceLabel, BigDecimal average, String averageLabel, String seriesLabel,
+                        Locale locale) {
         List<String> labels = new ArrayList<>();
         List<String> tips = new ArrayList<>();
         List<String> links = new ArrayList<>();
@@ -34,6 +40,7 @@ final class BarChart {
         boolean fractions = values.stream().anyMatch(v -> v != null && v.abs().compareTo(BigDecimal.TEN) < 0 && v.stripTrailingZeros().scale() > 0);
         return new ChartSpec(locale.toLanguageTag(), labels, tips, links,
                 List.of(new ChartSpec.Series("main", seriesLabel, "bar", "left", "brand", values, false, false, false)),
-                new ChartSpec.Axis(true, fractions ? 1 : 0), null, reference == null ? null : new ChartSpec.Reference(reference, referenceLabel), false);
+                new ChartSpec.Axis(true, fractions ? 1 : 0), null, reference == null ? null : new ChartSpec.Reference(reference, referenceLabel), false,
+                average == null ? null : new ChartSpec.Reference(average, averageLabel));
     }
 }

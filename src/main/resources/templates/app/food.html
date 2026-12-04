@@ -9,7 +9,7 @@
     <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath='/foods', parentText=#{foods.title}, current=${food.name})}"></nav>
 </div>
 
-<!-- La scheda di un cibo: la foto (o il caricamento), i valori per 100 e il rimando al CRUD per modificarli. Il file passa da IFoods -> IImageStorageService. -->
+<!-- La scheda di un cibo: la foto (o il caricamento), i valori per 100 (modificabili qui, con il ricalcolo facoltativo dei consumi) e la foto. Il file passa da IFoods -> IImageStorageService. -->
 <div layout:fragment="content" class="mx-auto flex max-w-2xl flex-col gap-4">
     <h1 class="m-0 text-2xl md:text-3xl" th:text="${food.name}">Cibo</h1>
     <th:block th:if="${error}"><p th:replace="~{fragments/core/alert :: error(text=${error})}">Errore.</p></th:block>
@@ -17,11 +17,76 @@
     <img th:if="${food.photoFilename != null}" th:src="@{/images/{name}(name=${food.photoFilename})}" th:alt="${food.name}"
          class="block aspect-square w-full max-w-md rounded-lg object-cover">
 
-    <p class="m-0 text-ink-muted dark:text-ink-muted-dark"
-       th:with="n=${food.per100()}"
-       th:text="#{food.detail.values(${food.unit.symbol()}, ${#numbers.formatDecimal(n.kcal, 1, 0)}, ${#numbers.formatDecimal(n.protein, 1, 1)}, ${#numbers.formatDecimal(n.carbs, 1, 1)}, ${#numbers.formatDecimal(n.fat, 1, 1)})}">per 100 g: 52 kcal</p>
-
-    <a th:replace="~{fragments/core/button :: neutralLink(href=@{/foods/{id}/recalculate(id=${food.id})}, text=#{intake.recalc.link}, extraClass=null, size=null)}">Ricalcola i consumi</a>
+    <form th:action="@{/foods/{id}/values(id=${food.id})}" method="post" class="flex flex-col gap-3" th:with="n=${food.per100()}">
+        <h2 class="m-0 text-lg" th:text="#{food.values.heading(${food.unit.symbol()})}">Valori per 100</h2>
+        <p class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{food.help.per100}">Tutti i valori sono per 100 g.</p>
+        <p th:if="${saved}" role="status" class="m-0 font-medium" th:text="#{food.values.saved}">Valori salvati.</p>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div>
+                <label for="food-kcal" class="mt-0" th:text="#{food.field.kcal}">Campo</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#food-kcal}, clearable=true, title=null)}">
+                    <input type="text" inputmode="decimal" id="food-kcal" name="kcal" th:value="${n.kcal == null ? '' : n.kcal.toPlainString()}" autocomplete="off" required>
+                </th:block>
+            </div>
+            <div>
+                <label for="food-protein" class="mt-0" th:text="#{food.field.protein}">Campo</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#food-protein}, clearable=true, title=null)}">
+                    <input type="text" inputmode="decimal" id="food-protein" name="protein" th:value="${n.protein == null ? '' : n.protein.toPlainString()}" autocomplete="off" required>
+                </th:block>
+            </div>
+            <div>
+                <label for="food-carbs" class="mt-0" th:text="#{food.field.carbs}">Campo</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#food-carbs}, clearable=true, title=null)}">
+                    <input type="text" inputmode="decimal" id="food-carbs" name="carbs" th:value="${n.carbs == null ? '' : n.carbs.toPlainString()}" autocomplete="off" required>
+                </th:block>
+            </div>
+            <div>
+                <label for="food-fat" class="mt-0" th:text="#{food.field.fat}">Campo</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#food-fat}, clearable=true, title=null)}">
+                    <input type="text" inputmode="decimal" id="food-fat" name="fat" th:value="${n.fat == null ? '' : n.fat.toPlainString()}" autocomplete="off" required>
+                </th:block>
+            </div>
+            <div>
+                <label for="food-satfat" class="mt-0" th:text="#{food.field.satFat}">Campo</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#food-satfat}, clearable=true, title=null)}">
+                    <input type="text" inputmode="decimal" id="food-satfat" name="satFat" th:value="${n.satFat == null ? '' : n.satFat.toPlainString()}" autocomplete="off" required>
+                </th:block>
+            </div>
+            <div>
+                <label for="food-fiber" class="mt-0" th:text="#{food.field.fiber}">Campo</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#food-fiber}, clearable=true, title=null)}">
+                    <input type="text" inputmode="decimal" id="food-fiber" name="fiber" th:value="${n.fiber == null ? '' : n.fiber.toPlainString()}" autocomplete="off">
+                </th:block>
+            </div>
+        </div>
+        <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend class="p-0 font-medium" th:text="#{food.values.recalcPeriod}">Aggiorna anche i consumi del periodo</legend>
+            <div class="flex flex-wrap gap-3">
+            <div class="w-44">
+                <label for="food-recalc-from" class="mt-0" th:text="#{food.values.recalcFrom}">Giorno</label>
+                <div class="relative" x-data="dateCalendar" x-bind="root">
+                    <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#food-recalc-from}, clearable=true, title=null)}">
+                        <input type="date" id="food-recalc-from" name="from">
+                    </th:block>
+                    <th:block th:replace="~{fragments/core/date-field :: ui(size=null)}"></th:block>
+                </div>
+            </div>
+            <div class="w-44">
+                <label for="food-recalc-to" class="mt-0" th:text="#{food.values.recalcTo}">Giorno</label>
+                <div class="relative" x-data="dateCalendar" x-bind="root">
+                    <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#food-recalc-to}, clearable=true, title=null)}">
+                        <input type="date" id="food-recalc-to" name="to">
+                    </th:block>
+                    <th:block th:replace="~{fragments/core/date-field :: ui(size=null)}"></th:block>
+                </div>
+            </div>
+            </div>
+            <p class="m-0 text-sm text-ink-muted dark:text-ink-muted-dark" th:text="#{food.values.recalcHelp}">Facoltativo.</p>
+        </fieldset>
+        <div>
+            <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{food.values.save}, extraClass=null, size=null)}">Salva i valori</button>
+        </div>
+    </form>
 
     <form th:action="@{/foods/{id}/photo(id=${food.id})}" method="post" enctype="multipart/form-data" id="food-photo-form" class="flex flex-col gap-3">
         <span class="font-medium" th:text="${food.photoFilename != null} ? #{food.photo.replace} : #{food.photo.add}">Foto</span>

@@ -15,7 +15,7 @@
         <a th:replace="~{fragments/core/header :: navLink(path='/meals', text=#{header.nav.meals})}">Pasti</a>
         <a th:replace="~{fragments/core/header :: navLink(path='/foods', text=#{header.nav.foods})}">Cibi</a>
     </th:block>
-    <th:block th:if="${@access.can('chat:use')}"><a th:replace="~{fragments/core/header :: navLink(path='/deep-chat', text=#{header.nav.deepChat})}">Deep Chat</a></th:block>
+    <th:block th:if="${@access.can('chat:use')}"><a th:replace="~{fragments/core/header :: navLink(path='/deep-chat', text=#{header.nav.chat})}">Chat</a></th:block>
     <!-- Solo con la ricerca semantica attiva (app.search.enabled): senza, /search non esiste. -->
     <th:block th:if="${@environment.getProperty('app.search.enabled', 'true') == 'true' and @access.can('search:use')}">
         <a th:replace="~{fragments/core/header :: navLink(path='/search', text=#{header.nav.search})}">Ricerca</a>

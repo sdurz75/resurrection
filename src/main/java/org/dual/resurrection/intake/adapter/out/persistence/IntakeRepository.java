@@ -19,8 +19,8 @@ interface IntakeRepository extends JpaRepository<Intake, Long> {
     @Query("select i from Intake i where i.localDate between :from and :to and i.ownerKey = :owner order by i.eatenAt, i.id")
     List<Intake> findBetween(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("owner") String owner);
 
-    @Query("select i from Intake i where i.foodId = :foodId and i.localDate >= :from and i.ownerKey = :owner order by i.localDate, i.eatenAt, i.id")
-    List<Intake> findByFoodSince(@Param("foodId") long foodId, @Param("from") LocalDate from, @Param("owner") String owner);
+    @Query("select i from Intake i where i.foodId = :foodId and i.localDate between :from and :to and i.ownerKey = :owner order by i.localDate, i.eatenAt, i.id")
+    List<Intake> findByFoodBetween(@Param("foodId") long foodId, @Param("from") LocalDate from, @Param("to") LocalDate to, @Param("owner") String owner);
 
     @Query("select i from Intake i where i.id = :id and (:owner is null or i.ownerKey = :owner)")
     Optional<Intake> findVisibleById(@Param("id") Long id, @Param("owner") String owner);

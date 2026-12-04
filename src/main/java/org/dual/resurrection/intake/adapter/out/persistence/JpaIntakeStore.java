@@ -44,8 +44,8 @@ class JpaIntakeStore implements IIntakeStore {
     }
 
     @Override
-    public List<Intake> findByFoodSince(long foodId, LocalDate from) {
-        return repository.findByFoodSince(foodId, from, owner());
+    public List<Intake> findByFoodBetween(long foodId, LocalDate from, LocalDate to) {
+        return repository.findByFoodBetween(foodId, from, to, owner());
     }
 
     @Override

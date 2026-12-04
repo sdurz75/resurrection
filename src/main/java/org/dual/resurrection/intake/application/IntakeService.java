@@ -53,10 +53,17 @@ public class IntakeService implements IIntakeLog {
     @Override
     @Transactional
     public Intake logFood(long foodId, BigDecimal quantity, Instant eatenAt, IntakeSource source) {
+        return logFood(foodId, quantity, null, eatenAt, source);
+    }
+
+    @Override
+    @Transactional
+    public Intake logFood(long foodId, BigDecimal quantity, String mealName, Instant eatenAt, IntakeSource source) {
         checkQuantity(quantity);
+        String meal = mealName == null || mealName.isBlank() ? null : mealName.strip().substring(0, Math.min(mealName.strip().length(), 120));
         Food food = foods.find(foodId).orElseThrow(() -> new IntakeRejectedException("intake.error.foodNotFound"));
         Instant at = eatenAt == null ? clock.instant() : eatenAt;
-        return store.save(new Intake(scope.ownerKey(), at, localDate(at), food.getId(), food.getName(), null, null, quantity, food.getUnit(),
+        return store.save(new Intake(scope.ownerKey(), at, localDate(at), food.getId(), food.getName(), null, meal, quantity, food.getUnit(),
                 food.forQuantity(quantity), source));
     }
 
@@ -132,32 +139,44 @@ public class IntakeService implements IIntakeLog {
     @Override
     @Transactional
     public void delete(long intakeId) {
-        store.findById(intakeId).ifPresent(store::delete);
+        store.findById(intakeId).ifPresent(entry -> {
+            if (entry.getMealName() == null) {
+                store.delete(entry);
+                return;
+            }
+            // un pasto si elimina per intero: tutte le voci con lo stesso nome e lo stesso orario
+            store.findByDate(entry.getLocalDate()).stream()
+                    .filter(e -> entry.getMealName().equals(e.getMealName()) && entry.getEatenAt().equals(e.getEatenAt()))
+                    .forEach(store::delete);
+        });
     }
 
     @Override
     @Transactional(readOnly = true)
-    public RecalcPreview previewRecalculation(long foodId, LocalDate from) {
-        return recalc(foodId, from, false);
+    public RecalcPreview previewRecalculation(long foodId, LocalDate from, LocalDate to) {
+        return recalc(foodId, from, to, false);
     }
 
     @Override
     @Transactional
-    public RecalcPreview recalculate(long foodId, LocalDate from) {
-        return recalc(foodId, from, true);
+    public RecalcPreview recalculate(long foodId, LocalDate from, LocalDate to) {
+        return recalc(foodId, from, to, true);
     }
 
     /** Un solo criterio per anteprima e applicazione, cosi' il numero mostrato e' quello che poi si scrive. */
-    private RecalcPreview recalc(long foodId, LocalDate from, boolean apply) {
-        if (from == null) {
+    private RecalcPreview recalc(long foodId, LocalDate from, LocalDate to, boolean apply) {
+        if (from == null || to == null) {
             throw new IntakeRejectedException("intake.error.recalcDate");
+        }
+        if (to.isBefore(from)) {
+            throw new IntakeRejectedException("intake.error.recalcPeriod");
         }
         Food food = foods.find(foodId).orElseThrow(() -> new IntakeRejectedException("intake.error.foodNotFound"));
         int changed = 0;
         int unchanged = 0;
         int skipped = 0;
         Nutrients delta = Nutrients.ZERO;
-        for (Intake entry : store.findByFoodSince(foodId, from)) {
+        for (Intake entry : store.findByFoodBetween(foodId, from, to)) {
             if (entry.getUnit() != food.getUnit()) {
                 skipped++;
                 continue;

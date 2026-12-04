@@ -12,6 +12,7 @@
 <div layout:fragment="content" class="flex max-w-xl flex-col gap-4">
     <h1 class="m-0" th:text="#{goal.title}">Obiettivi</h1>
     <p class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{goal.intro}">Obiettivi giornalieri: ognuno è facoltativo.</p>
+    <p class="m-0 text-sm text-ink-muted dark:text-ink-muted-dark" th:text="#{goal.principles}">Soglie fisse e dinamiche.</p>
     <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
 
     <form th:action="@{/goals}" method="post" class="flex flex-col gap-3">
@@ -28,28 +29,25 @@
             </th:block>
         </div>
         <div>
-            <label for="goal-carbs" class="mt-0" th:text="#{goal.field.carbs}">Carboidrati (g al giorno)</label>
-            <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#goal-carbs}, clearable=true, title=null)}">
-                <input type="text" inputmode="decimal" id="goal-carbs" name="carbs" th:value="${carbs}" autocomplete="off">
-            </th:block>
-        </div>
-        <div>
             <label for="goal-fat" class="mt-0" th:text="#{goal.field.fat}">Grassi (g al giorno)</label>
             <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#goal-fat}, clearable=true, title=null)}">
                 <input type="text" inputmode="decimal" id="goal-fat" name="fat" th:value="${fat}" autocomplete="off">
             </th:block>
         </div>
         <div>
-            <label for="goal-fiber" class="mt-0" th:text="#{goal.field.fiber}">Fibre (g al giorno)</label>
-            <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#goal-fiber}, clearable=true, title=null)}">
-                <input type="text" inputmode="decimal" id="goal-fiber" name="fiber" th:value="${fiber}" autocomplete="off">
-            </th:block>
+            <label for="goal-fiber" class="mt-0" th:text="#{goal.field.fiber}">Fibre (g al giorno, fisse)</label>
+            <input type="text" id="goal-fiber" th:value="${fiber}" readonly disabled aria-describedby="goal-fiber-help">
+            <p id="goal-fiber-help" class="m-0 text-sm text-ink-muted dark:text-ink-muted-dark" th:text="#{goal.help.fiber}">Non si imposta.</p>
+        </div>
+        <div>
+            <label for="goal-carbs" class="mt-0" th:text="#{goal.field.carbs}">Carboidrati (g al giorno, calcolati)</label>
+            <input type="text" id="goal-carbs" th:value="${carbsGoal}" readonly disabled aria-describedby="goal-carbs-help">
+            <p id="goal-carbs-help" class="m-0 text-sm text-ink-muted dark:text-ink-muted-dark" th:text="#{goal.help.carbs}">Non si imposta.</p>
         </div>
         <div>
             <label for="goal-satfat" class="mt-0" th:text="#{goal.field.satFatMax}">Grassi saturi: tetto (g al giorno)</label>
-            <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#goal-satfat}, clearable=true, title=null)}">
-                <input type="text" inputmode="decimal" id="goal-satfat" name="satFatMax" th:value="${satFatMax}" autocomplete="off">
-            </th:block>
+            <input type="text" id="goal-satfat" th:value="${satFatMax}" readonly disabled aria-describedby="goal-satfat-help">
+            <p id="goal-satfat-help" class="m-0 text-sm text-ink-muted dark:text-ink-muted-dark" th:text="#{goal.help.satFatMax}">Non si imposta.</p>
         </div>
         <div th:replace="~{fragments/core/form-actions :: row(body=~{fragments/core/button :: primary(type='submit', text=#{goal.save}, extraClass=null, size=null)})}"></div>
     </form>

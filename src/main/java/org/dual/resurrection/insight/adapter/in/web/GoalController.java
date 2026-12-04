@@ -29,26 +29,26 @@ public class GoalController {
     @GetMapping("/goals")
     public String page(Model model) {
         GoalTargets t = goals.current();
-        fill(model, plain(t.kcal()), plain(t.protein()), plain(t.carbs()), plain(t.fat()), plain(t.satFatMax()), plain(t.fiber()), null);
+        fill(model, plain(t.kcal()), plain(t.protein()), plain(t.fat()), null);
         return "app/goals";
     }
 
     @PostMapping("/goals")
     public String save(@RequestParam(defaultValue = "") String kcal, @RequestParam(defaultValue = "") String protein,
-                       @RequestParam(defaultValue = "") String carbs, @RequestParam(defaultValue = "") String fat,
-                       @RequestParam(defaultValue = "") String satFatMax, @RequestParam(defaultValue = "") String fiber, Model model) {
+                       @RequestParam(defaultValue = "") String fat,
+                       Model model) {
         String error = null;
-        if (unreadable(kcal) || unreadable(protein) || unreadable(carbs) || unreadable(fat) || unreadable(satFatMax) || unreadable(fiber)) {
+        if (unreadable(kcal) || unreadable(protein) || unreadable(fat)) {
             error = messages.get("goal.error.number");
         } else {
             try {
-                goals.save(new GoalTargets(Decimals.parse(kcal), Decimals.parse(protein), Decimals.parse(carbs), Decimals.parse(fat), Decimals.parse(satFatMax), Decimals.parse(fiber)));
+                goals.save(new GoalTargets(Decimals.parse(kcal), Decimals.parse(protein), Decimals.parse(fat)));
                 return "redirect:/dashboard";
             } catch (GoalRejectedException e) {
                 error = messages.get(e.messageKey());
             }
         }
-        fill(model, kcal, protein, carbs, fat, satFatMax, fiber, error);
+        fill(model, kcal, protein, fat, error);
         return "app/goals";
     }
 
@@ -56,13 +56,15 @@ public class GoalController {
         return !text.isBlank() && Decimals.parse(text) == null;
     }
 
-    private static void fill(Model model, String kcal, String protein, String carbs, String fat, String satFatMax, String fiber, String error) {
+    private static void fill(Model model, String kcal, String protein, String fat, String error) {
         model.addAttribute("kcal", kcal);
         model.addAttribute("protein", protein);
-        model.addAttribute("carbs", carbs);
         model.addAttribute("fat", fat);
-        model.addAttribute("satFatMax", satFatMax);
-        model.addAttribute("fiber", fiber);
+        model.addAttribute("fiber", plain(GoalTargets.NONE.fiber()));
+        // fibre, carboidrati e tetto dei saturi non si digitano: li ricalcola il dominio dalle kcal scritte nel modulo
+        BigDecimal cap = new GoalTargets(Decimals.parse(kcal), null, null).satFatMax();
+        model.addAttribute("satFatMax", plain(cap));
+        model.addAttribute("carbsGoal", plain(new GoalTargets(Decimals.parse(kcal), null, null).carbs()));
         model.addAttribute("error", error);
     }
 

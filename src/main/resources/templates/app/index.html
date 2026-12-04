@@ -11,17 +11,12 @@
   htmx in entrambe (completo o sintetico secondo `tab`); il riquadro «Da controllare» del core sta sotto le schede.
 -->
 <div layout:fragment="content" class="flex flex-col gap-6" data-pull-refresh>
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
             <h1 class="m-0 text-2xl md:text-3xl" th:text="${isToday} ? #{today.title} : ${dateLabel}">Oggi</h1>
             <p th:if="${isToday}" class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="${dateLabel}">giovedì 26 novembre 2026</p>
         </div>
-        <div class="flex items-center gap-2">
-            <a th:replace="~{fragments/core/button :: neutralLink(href=@{/(date=${prevIso},tab=${tab})}, text=#{today.nav.prev}, extraClass=null, size=null)}">Giorno prima</a>
-            <!-- th:replace vince su th:if sullo stesso elemento: la condizione sta su un th:block che avvolge. -->
-            <th:block th:if="${hasNext}"><a th:replace="~{fragments/core/button :: neutralLink(href=@{/(date=${nextIso},tab=${tab})}, text=#{today.nav.next}, extraClass=null, size=null)}">Giorno dopo</a></th:block>
-            <th:block th:unless="${isToday}"><a th:replace="~{fragments/core/button :: neutralLink(href=@{/(tab=${tab})}, text=#{today.nav.today}, extraClass=null, size=null)}">Oggi</a></th:block>
-        </div>
+        <div th:replace="~{fragments/app/day-nav :: nav}"></div>
     </div>
 
     <th:block th:replace="~{fragments/core/tabs :: list(extraClass='-mb-2', body=~{::#today-tabs})}">
@@ -41,29 +36,6 @@
                 <span th:text="#{today.add.noFoods}">Non hai ancora cibi.</span>
                 <a th:href="@{/crud/food-catalog}" th:text="#{today.add.createFood}">Crea il primo cibo</a>
             </p>
-            <!-- Scorciatoie a un tocco: pasti e cibi in due gruppi con la loro etichetta, divisi da una linea. -->
-            <div th:if="${!#maps.isEmpty(recentMeals) or !#lists.isEmpty(recentFoods)}" class="mb-4 flex flex-col divide-y divide-line dark:divide-line-dark">
-                <div th:unless="${#maps.isEmpty(recentMeals)}" class="flex flex-col gap-2 py-3 first:pt-0">
-                    <span class="text-caption uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark" th:text="#{today.shortcuts.meals}">Pasti</span>
-                    <div class="flex flex-wrap gap-2">
-                        <th:block th:each="m : ${recentMeals}">
-                            <button th:replace="~{fragments/core/button :: neutral(type='button', text=${m.value}, hxGet=null, hxPost=@{/intake/meal(mealId=${m.key},date=${dateIso},tab='registra')}, hxTarget='#today-day', hxSwap='outerHTML', extraClass=null, size=null)}">Pasto</button>
-                        </th:block>
-                    </div>
-                </div>
-                <div th:unless="${#lists.isEmpty(recentFoods)}" class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-                    <span class="text-caption uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark" th:text="#{today.shortcuts.foods}">Cibi</span>
-                    <div class="flex flex-wrap gap-2">
-                        <!-- Il tocco non registra: compila la selezione e la quantita' dell'ultima volta e porta il cursore sulla quantita' (per correggerla e confermare). -->
-                        <th:block th:each="f : ${recentFoods}">
-                            <span class="contents" x-data th:data-food="${f.id}" th:data-quantity="${f.quantity}"
-                                  x-on:click="const s = document.getElementById('intake-food'); s.value = $el.dataset.food; s.dispatchEvent(new Event('pines-select:sync')); const q = document.getElementById('intake-quantity'); q.value = $el.dataset.quantity; q.dispatchEvent(new Event('clear-field:sync')); q.focus(); q.select()">
-                                <button th:replace="~{fragments/core/button :: neutral(type='button', text=${f.label}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size=null)}">Cibo</button>
-                            </span>
-                        </th:block>
-                    </div>
-                </div>
-            </div>
             <form th:unless="${#maps.isEmpty(foodOptions)}" th:action="@{/intake}" method="post" th:hx-post="@{/intake}" hx-target="#today-day" hx-swap="outerHTML"
                   hx-on::after-request="this.querySelector('[name=quantity]').value = ''" class="flex flex-wrap items-end gap-3">
                 <input type="hidden" name="date" th:value="${dateIso}">
@@ -83,17 +55,42 @@
                         <input type="text" inputmode="decimal" id="intake-quantity" name="quantity" autocomplete="off">
                     </th:block>
                 </div>
-                <div th:if="${isToday}" class="w-40">
+                <div class="w-40">
                     <label for="intake-when" class="mt-0" th:text="#{today.when.label}">Quando</label>
                     <div class="relative" x-data="pinesSelect" x-bind="root">
                         <select id="intake-when" name="when" class="sr-only" tabindex="-1" aria-hidden="true">
-                            <option th:each="option : ${whenOptions}" th:value="${option.key}" th:text="${option.value}">Adesso</option>
+                            <option th:each="option : ${whenOptions}" th:value="${option.key}" th:selected="${option.key == whenDefault}" th:text="${option.value}">Adesso</option>
                         </select>
                         <div th:replace="~{fragments/core/select :: ui}"></div>
                     </div>
                 </div>
                 <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)}">Aggiungi</button>
             </form>
+            <!-- Scorciatoie a un tocco: pasti e cibi in due gruppi con la loro etichetta, divisi da una linea. -->
+            <!-- Una tinta per bottone, in sequenza (al massimo 6 per gruppo: nessuna si ripete dentro un gruppo; fra pasti e cibi si ripetono). -->
+            <div th:if="${!#maps.isEmpty(recentMeals) or !#lists.isEmpty(recentFoods)}" th:with="tints=${ {'!bg-tint-violet/10 dark:!bg-tint-violet-dark/15 !border-tint-violet/40 dark:!border-tint-violet-dark/40', '!bg-tint-teal/10 dark:!bg-tint-teal-dark/15 !border-tint-teal/40 dark:!border-tint-teal-dark/40', '!bg-tint-orange/10 dark:!bg-tint-orange-dark/15 !border-tint-orange/40 dark:!border-tint-orange-dark/40', '!bg-tint-rose/10 dark:!bg-tint-rose-dark/15 !border-tint-rose/40 dark:!border-tint-rose-dark/40', '!bg-tint-sky/10 dark:!bg-tint-sky-dark/15 !border-tint-sky/40 dark:!border-tint-sky-dark/40', '!bg-tint-olive/10 dark:!bg-tint-olive-dark/15 !border-tint-olive/40 dark:!border-tint-olive-dark/40'} }" class="mt-4 flex flex-col divide-y border-t border-line pt-3 dark:border-line-dark divide-line dark:divide-line-dark">
+                <!-- Su un giorno passato i bottoni dei pasti mandano anche la parte del giorno scelta in «Quando» (oggi registrano adesso). -->
+                <div th:unless="${#maps.isEmpty(recentMeals)}" class="flex flex-col gap-2 py-3 first:pt-0" th:attr="hx-include=${isToday} ? null : '#intake-when'">
+                    <span class="text-caption uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark" th:text="#{today.shortcuts.meals}">Pasti</span>
+                    <div class="flex flex-wrap gap-2">
+                        <th:block th:each="m, st : ${recentMeals}" th:with="tint=${tints[st.index % 6]}">
+                            <button th:replace="~{fragments/core/button :: neutral(type='button', text=${m.value}, hxGet=null, hxPost=@{/intake/meal(mealId=${m.key},date=${dateIso},tab='registra')}, hxTarget='#today-day', hxSwap='outerHTML', extraClass=${tint}, size=null)}">Pasto</button>
+                        </th:block>
+                    </div>
+                </div>
+                <div th:unless="${#lists.isEmpty(recentFoods)}" class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+                    <span class="text-caption uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark" th:text="#{today.shortcuts.foods}">Cibi</span>
+                    <div class="flex flex-wrap gap-2">
+                        <!-- Il tocco non registra: compila la selezione e la quantita' dell'ultima volta e porta il cursore sulla quantita' (per correggerla e confermare). -->
+                        <th:block th:each="f, st : ${recentFoods}" th:with="tint=${tints[st.index % 6]}">
+                            <span class="contents" x-data th:data-food="${f.id}" th:data-quantity="${f.quantity}"
+                                  x-on:click="const s = document.getElementById('intake-food'); s.value = $el.dataset.food; s.dispatchEvent(new Event('pines-select:sync')); const q = document.getElementById('intake-quantity'); q.value = $el.dataset.quantity; q.dispatchEvent(new Event('clear-field:sync')); q.focus(); q.select()">
+                                <button th:replace="~{fragments/core/button :: neutral(type='button', text=${f.label}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=${tint}, size=null)}">Cibo</button>
+                            </span>
+                        </th:block>
+                    </div>
+                </div>
+            </div>
         </div>
     </th:block>
 

@@ -1,10 +1,13 @@
 package org.dual.resurrection.food.adapter.in.web;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import com.trenolab.hexa.core.authz.port.in.RequiresPermission;
 import com.trenolab.hexa.core.kernel.i18n.Messages;
 import com.trenolab.hexa.core.kernel.remote.RemoteServiceException;
@@ -18,17 +21,21 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.UriUtils;
 
 /**
- * I cibi con la loro foto: l'elenco a schede ({@code /foods}, con ricerca per nome e ordinamento) e la scheda di un cibo ({@code /foods/{id}}) dove si carica, sostituisce o toglie la foto. I
- * valori e le porzioni restano nel CRUD ({@code /crud/food-catalog}): un file non entra in un CRUD generico. Il file passa da {@code IFoods} (cioe' da
+ * I cibi con la loro foto: l'elenco a schede ({@code /foods}, con ricerca per nome e ordinamento) e la scheda di un cibo ({@code /foods/{id}}) dove si carica, sostituisce o toglie la foto e si modificano i valori per 100 (il salvataggio sta in {@code FoodRecalcController}, che
+ * puo' proseguire col ricalcolo dei consumi). Nome, unita' e porzioni restano nel CRUD ({@code /crud/food-catalog}): un file non entra in un CRUD generico. Il file passa da {@code IFoods} (cioe' da
  * {@code IImageStorageService}) e si serve da {@code /images/**}.
  */
 @Controller
 @RequiresPermission(permission = "tracker:use")
 public class FoodPageController {
+
+    private static final String RESULTS = "foods-results";
 
     private final IFoods foods;
     private final Messages messages;
@@ -39,7 +46,8 @@ public class FoodPageController {
     }
 
     @GetMapping("/foods")
-    public String list(@RequestParam(name = "q", defaultValue = "") String q, @RequestParam(name = "sort", defaultValue = "name") String sort, Model model) {
+    public String list(@RequestParam(name = "q", defaultValue = "") String q, @RequestParam(name = "sort", defaultValue = "name") String sort, Model model,
+                       @RequestHeader(value = "HX-Target", required = false) String htmxTarget, HttpServletRequest request, HttpServletResponse response) {
         List<Food> found = new ArrayList<>(foods.search(q.strip(), 200));
         Comparator<Food> order = switch (sort) {
             case "kcalDesc" -> Comparator.comparing((Food f) -> f.per100().kcal()).reversed();
@@ -59,11 +67,17 @@ public class FoodPageController {
         model.addAttribute("q", q);
         model.addAttribute("sort", sort);
         model.addAttribute("sorts", sorts);
+        if (RESULTS.equals(htmxTarget)) {
+            // filtro mentre si scrive: solo i risultati, e l'indirizzo segue la ricerca (senza una voce in piu' nella cronologia)
+            response.setHeader("HX-Replace-Url", request.getContextPath() + "/foods?q=" + UriUtils.encodeQueryParam(q, StandardCharsets.UTF_8) + "&sort=" + UriUtils.encodeQueryParam(sort, StandardCharsets.UTF_8));
+            return "app/foods :: results";
+        }
         return "app/foods";
     }
 
     @GetMapping("/foods/{id}")
-    public String detail(@PathVariable long id, Model model) {
+    public String detail(@PathVariable long id, @RequestParam(required = false) String saved, Model model) {
+        model.addAttribute("saved", saved != null);
         return fill(model, id, null) ? "app/food" : "redirect:/foods";
     }
 

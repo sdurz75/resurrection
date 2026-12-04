@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/*
+  Navigazione fra le giornate: [giorno prima] [calendario] [giorno dopo] [oggi], in una sola riga che non va a capo ne' scorre (anche su mobile).
+  I bottoni sono icone quadrate di misura fissa (h-11 w-11, shrink-0); quando non servono restano al loro posto, spenti, cosi' niente si sposta.
+  Il calendario e' il date-field del kit: scegliere un giorno invia il form (GET /?date=...&tab=...). Variabili del model: dateIso, prevIso, nextIso, hasNext, isToday, tab.
+*/-->
+<div th:fragment="nav" class="flex flex-nowrap items-center gap-2">
+        <a th:href="@{/(date=${prevIso},tab=${tab})}" th:title="#{today.nav.prev}" th:aria-label="#{today.nav.prev}"
+           class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line bg-surface p-0 text-ink no-underline hover:opacity-90 dark:border-line-dark dark:bg-surface-dark dark:text-ink-dark">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+        </a>
+
+    <form th:action="@{/}" method="get" class="m-0 min-w-0 flex-1 md:max-w-48">
+        <input type="hidden" name="tab" th:value="${tab}">
+        <label for="day-date" class="sr-only" th:text="#{today.nav.date}">Vai al giorno</label>
+        <div class="relative" x-data="dateCalendar" x-bind="root">
+            <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#day-date}, clearable=false, title=null)}">
+                <input type="date" id="day-date" name="date" th:value="${dateIso}" th:max="${todayIso}" required class="w-full"
+                       @change="if ($el.value) $el.form.requestSubmit()">
+            </th:block>
+            <th:block th:replace="~{fragments/core/date-field :: ui(size=null)}"></th:block>
+        </div>
+    </form>
+
+    <a th:if="${hasNext}" th:href="@{/(date=${nextIso},tab=${tab})}" th:title="#{today.nav.next}" th:aria-label="#{today.nav.next}"
+       class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line bg-surface p-0 text-ink no-underline hover:opacity-90 dark:border-line-dark dark:bg-surface-dark dark:text-ink-dark">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+    </a>
+    <span th:unless="${hasNext}" aria-hidden="true"
+          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line bg-surface p-0 text-ink opacity-40 dark:border-line-dark dark:bg-surface-dark dark:text-ink-dark">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+    </span>
+
+    <a th:unless="${isToday}" th:href="@{/(tab=${tab})}" th:title="#{today.nav.today}" th:aria-label="#{today.nav.today}"
+       class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-brand bg-brand p-0 text-brand-contrast no-underline hover:opacity-90 dark:border-brand-dark dark:bg-brand-dark dark:text-brand-contrast-dark">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+    </a>
+    <span th:if="${isToday}" aria-hidden="true"
+          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line bg-surface p-0 text-ink opacity-40 dark:border-line-dark dark:bg-surface-dark dark:text-ink-dark">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+    </span>
+</div>
+
+</body>
+</html>

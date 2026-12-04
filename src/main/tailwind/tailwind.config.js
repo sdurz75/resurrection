@@ -76,6 +76,14 @@ module.exports = {
                     elev:             ['#ffffff', '#1c2128'],
                     // favourite: usato dai fragment del kit UI (stella dei preferiti nei tag-chips).
                     favourite:        ['#ec4899', '#f472b6'],
+                    // tint-*: tinte delle scorciatoie di «Oggi» (una per bottone, in sequenza). Si usano sempre con l'opacita' (`bg-tint-violet/10`, `border-tint-violet/40`):
+                    // il testo resta `ink`, cosi' il contrasto e' quello del testo normale e la tinta e' tenue.
+                    'tint-violet':    ['#8250df', '#a371f7'],
+                    'tint-teal':      ['#0e7c7b', '#39c5bb'],
+                    'tint-orange':    ['#bc4c00', '#f0883e'],
+                    'tint-rose':      ['#bf3989', '#f778ba'],
+                    'tint-sky':       ['#0b7fa8', '#58c4ee'],
+                    'tint-olive':     ['#5f7a12', '#a5c93a'],
                 }),
                 // scrim/scrim-contrast: overlay (lightbox, scrim della sidebar mobile), sempre nero/bianco a prescindere dal tema: costanti, non variabili.
                 scrim:             { DEFAULT: '#000000', dark: '#000000' },

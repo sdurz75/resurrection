@@ -257,12 +257,12 @@ public class DashboardController {
         String averageHint = avg == null ? messages.get("dashboard.tile.noData")
                 : onlyToday ? messages.get("dashboard.tile.todayOnly") : messages.get("dashboard.tile.average", a.averageDays());
         List<Tile> tiles = new ArrayList<>();
-        tiles.add(tile("dashboard.metric.kcal", avg == null ? null : avg.kcal(), g.kcal(), Metric.KCAL, averageHint, locale));
-        tiles.add(tile("dashboard.metric.protein", avg == null ? null : avg.protein(), g.protein(), Metric.PROTEIN, null, locale));
-        tiles.add(tile("dashboard.metric.carbs", avg == null ? null : avg.carbs(), g.carbs(), Metric.CARBS, null, locale));
-        tiles.add(tile("dashboard.metric.fat", avg == null ? null : avg.fat(), g.fat(), Metric.FAT, null, locale));
-        tiles.add(tile("dashboard.metric.satfat", avg == null ? null : avg.satFat(), g.satFatMax(), Metric.SATFAT, null, locale));
-        tiles.add(tile("dashboard.metric.fiber", avg == null ? null : avg.fiber(), g.fiber(), Metric.FIBER, null, locale));
+        tiles.add(tile("dashboard.metric.kcal", avg == null ? null : avg.kcal(), g.kcal(), null, Metric.KCAL, averageHint, locale));
+        tiles.add(tile("dashboard.metric.protein", avg == null ? null : avg.protein(), g.protein(), null, Metric.PROTEIN, null, locale));
+        tiles.add(tile("dashboard.metric.carbs", avg == null ? null : avg.carbs(), g.carbs(), g.carbsMax(), Metric.CARBS, null, locale));
+        tiles.add(tile("dashboard.metric.fat", avg == null ? null : avg.fat(), g.fat(), null, Metric.FAT, null, locale));
+        tiles.add(tile("dashboard.metric.satfat", avg == null ? null : avg.satFat(), g.satFatMax(), null, Metric.SATFAT, null, locale));
+        tiles.add(tile("dashboard.metric.fiber", avg == null ? null : avg.fiber(), g.fiber(), null, Metric.FIBER, null, locale));
         tiles.add(new Tile(messages.get("dashboard.tile.logged"), messages.get("dashboard.tile.loggedValue", a.daysLogged(), a.days().size()),
                 messages.get("dashboard.tile.streak", streak), "default"));
         if (energy.hasData()) {
@@ -279,10 +279,10 @@ public class DashboardController {
     }
 
     /**
-     * Una media contro il suo obiettivo. Il colore NON e' mai l'unico segnale: l'indicazione scrive l'obiettivo e lo scarto. Kcal e carboidrati:
-     * entro il 10% = in linea; proteine: almeno l'obiettivo; grassi e saturi: un tetto, oltre = avviso.
+     * Una media contro il suo obiettivo. Il colore NON e' mai l'unico segnale: l'indicazione scrive l'obiettivo e lo scarto. Kcal:
+     * entro il 10% = in linea; carboidrati: obiettivo di riferimento, avviso solo oltre il tetto (75% delle kcal); proteine: almeno l'obiettivo; grassi e saturi: un tetto, oltre = avviso.
      */
-    private Tile tile(String labelKey, BigDecimal value, BigDecimal goal, Metric metric, String fallbackHint, Locale locale) {
+    private Tile tile(String labelKey, BigDecimal value, BigDecimal goal, BigDecimal cap, Metric metric, String fallbackHint, Locale locale) {
         String text = value == null ? "—" : Numbers.of(metric, value, locale) + (metric == Metric.KCAL ? "" : " g");
         if (value == null || goal == null) {
             return new Tile(messages.get(labelKey), text, fallbackHint, "default");
@@ -297,13 +297,18 @@ public class DashboardController {
             boolean reached = value.compareTo(goal) >= 0;
             tone = reached ? "success" : "default";
             hintKey = "dashboard.tile.goal";
+        } else if (cap != null) {
+            // carboidrati: l'obiettivo e' un riferimento, il segnale scatta solo oltre il tetto
+            tone = value.compareTo(cap) > 0 ? "warning" : "success";
+            hintKey = "dashboard.tile.goal";
         } else {
             BigDecimal ratio = value.divide(goal, 3, java.math.RoundingMode.HALF_UP);
             boolean inLine = ratio.compareTo(new BigDecimal("0.9")) >= 0 && ratio.compareTo(new BigDecimal("1.1")) <= 0;
             tone = inLine ? "success" : "warning";
             hintKey = "dashboard.tile.goal";
         }
-        String hint = messages.get(hintKey, Numbers.of(metric, goal, locale), Numbers.delta(value, goal));
+        String hint = messages.get(hintKey, Numbers.of(metric, goal, locale), Numbers.delta(value, goal))
+                + (cap == null ? "" : " · " + messages.get("dashboard.tile.capSuffix", Numbers.of(metric, cap, locale)));
         return new Tile(messages.get(labelKey), text, fallbackHint == null ? hint : fallbackHint + " · " + hint, tone);
     }
 
@@ -332,15 +337,22 @@ public class DashboardController {
         BigDecimal goal = metric.goal(g);
         String goalLabel = goal == null ? null
                 : messages.get(metric.isCap() ? "dashboard.chart.cap" : "dashboard.chart.goal", Numbers.of(metric, goal, locale), metric.unit());
-        return BarChart.of(points, goal, goalLabel, messages.get(metric.labelKey()), locale);
+        BigDecimal avg = average(a, metric, energy);
+        String avgLabel = avg == null ? null : messages.get("dashboard.chart.average", shown(metric, avg, locale), metric.unit());
+        return BarChart.of(points, goal, goalLabel, avg, avgLabel, messages.get(metric.labelKey()), locale);
     }
 
-    private String chartDesc(WindowAnalysis a, Metric metric, GoalTargets g, EnergyBalance energy, Locale locale) {
-        BigDecimal avg = switch (metric) {
+    /** La media per giorno registrato di {@code metric} nella finestra; {@code null} senza dati. */
+    private static BigDecimal average(WindowAnalysis a, Metric metric, EnergyBalance energy) {
+        return switch (metric) {
             case BURNED -> energy.averageExpenditure();
             case BALANCE -> energy.averageBalance();
             default -> a.average() == null ? null : metric.of(a.average());
         };
+    }
+
+    private String chartDesc(WindowAnalysis a, Metric metric, GoalTargets g, EnergyBalance energy, Locale locale) {
+        BigDecimal avg = average(a, metric, energy);
         String average = avg == null ? "—" : shown(metric, avg, locale);
         BigDecimal goal = metric.goal(g);
         return messages.get("dashboard.chart.desc", range(a, locale), a.daysLogged(), a.days().size(), average, metric.unit(),

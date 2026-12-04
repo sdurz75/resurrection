@@ -10,20 +10,20 @@ La pagina **Oggi** è la prima che vedi, in due schede:
   - **Da confermare**: le proposte della chat, se ce ne sono.
   - **Cosa hai mangiato?**: scegli dal menu (puoi cercare scrivendo) e indica la quantità, poi **Registra**. La quantità accetta sia la virgola sia il punto. Il menu ha due tipi di voci:
     - un **cibo a peso** («Pane (g)»): la quantità è in grammi o millilitri;
-    - una **porzione** con nome («Pane — 1 fetta (30 g)»): la quantità è **quante porzioni** hai mangiato, e lasciandola vuota vale una. Per due fette scegli la porzione e scrivi 2: i grammi li calcola l'app e la registrazione mostra 60 g con le sue calorie.
+    - una **porzione** con nome («Porzione: 1 fetta (30 g)»): la quantità è **quante porzioni** hai mangiato, e lasciandola vuota vale una. Per due fette scegli la porzione e scrivi 2: i grammi li calcola l'app e la registrazione mostra 60 g con le sue calorie.
   - **Pasti**: i pasti usati più di recente compaiono come bottoni (fino a quattro): un tocco registra tutti i cibi del pasto. Per gli altri c'è il menu **Pasto**: lo scegli e, se vuoi, indichi **Volte** (vuoto = 1; con 2 le quantità si raddoppiano), poi **Registra**.
   - Una riga di riscontro con le calorie del giorno e, sotto, l'**elenco delle registrazioni** del giorno, ognuna con l'ora e **Elimina**: se sbagli, correggi subito senza cambiare scheda.
-- **Riepilogo**: i **totali** del giorno (calorie, proteine, carboidrati, grassi) e lo stesso elenco delle registrazioni, con l'ora di ciascuna.
+- **Riepilogo**: i **totali** del giorno (calorie, proteine, carboidrati, grassi, grassi saturi, fibre), ognuno con il suo traguardo se hai indicato le calorie o gli obiettivi: il **tetto** per calorie, grassi e grassi saturi, l'**obiettivo** per proteine, carboidrati e fibre (vedi [Andamento, obiettivi e report](07-andamento-obiettivi-report.md)). Sotto, lo stesso elenco delle registrazioni, con l'ora di ciascuna.
 
 Cambiando giorno la scheda in cui sei resta la stessa.
 
 Le proposte della chat non ancora confermate (un cibo da etichetta, un piatto stimato da foto) compaiono nel riquadro **Da confermare**: **Conferma** la salva, **Scarta** la elimina. Vedi [Registrare dalla chat](06-registrare-dalla-chat.md).
 
-Con **Giorno prima** e **Giorno dopo** consulti gli altri giorni; quello che aggiungi mentre guardi un giorno passato viene registrato in quel giorno.
+Con **Giorno prima** e **Giorno dopo** consulti gli altri giorni; quello che aggiungi mentre guardi un giorno passato viene registrato in quel giorno. Con **Quando** scegli la parte del giorno: oggi puoi registrare **Adesso** o in un'altra parte del giorno; in un giorno passato scegli fra **Mattina** (alle 6), **Pranzo** (alle 11, la scelta proposta), **Pomeriggio** (alle 15) e **Sera** (alle 19): la registrazione prende l'ora d'inizio di quella parte, anche con i bottoni dei pasti.
 
 ## Cibi
 
-In **Cibi** c'è la tua anagrafica. Per ogni cibo indichi:
+In **Cibi** c'è la tua anagrafica: scrivendo nel campo di ricerca l'elenco si filtra subito, senza premere nulla. Per ogni cibo indichi:
 
 - l'**unità**: grammi per i solidi, millilitri per i liquidi;
 - i valori **per 100 g (o 100 ml)**, come nell'etichetta: calorie, proteine, carboidrati, grassi e grassi saturi (che non possono superare i grassi totali). Le **fibre** sono facoltative: se non le sai lasciale vuote (non valgono zero) e nei totali conteranno solo i cibi che le hanno indicate, quindi sono un minimo.

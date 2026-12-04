@@ -16,6 +16,8 @@ import org.dual.resurrection.food.domain.FoodSource;
 import org.dual.resurrection.food.domain.FoodUnit;
 import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.food.port.in.IFoods;
+import org.dual.resurrection.goal.domain.GoalTargets;
+import org.dual.resurrection.goal.port.in.IGoals;
 import org.dual.resurrection.meal.domain.Meal;
 import org.dual.resurrection.meal.port.in.IMeals;
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,9 @@ class PagesRenderingTests {
     @Autowired
     private IMeals meals;
 
+    @Autowired
+    private IGoals goals;
+
     @Test
     void homeIsTheTodayPageWithTheAppNavigation() throws Exception {
         String body = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -52,7 +57,18 @@ class PagesRenderingTests {
     void theSummaryTabHoldsTheTotalsAndNotTheEntryForm() throws Exception {
         String body = mockMvc.perform(get("/").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(body).contains("id=\"today-day\"", "Calorie", "Proteine", "Fibre").doesNotContain("Cosa hai mangiato?");
+        assertThat(body).contains("id=\"today-day\"", "Calorie", "Proteine", "Grassi saturi", "Fibre").doesNotContain("Cosa hai mangiato?");
+    }
+
+    /** Ogni riquadro dei totali indica il suo traguardo: tetto per calorie, grassi e saturi (10% delle kcal a 9 kcal/g), obiettivo per proteine, carboidrati (45% a 4 kcal/g) e fibre. */
+    @Test
+    @Transactional
+    void summaryTilesShowTheirCapOrGoal() throws Exception {
+        goals.save(new GoalTargets(new BigDecimal("2000"), new BigDecimal("120"), new BigDecimal("70")));
+
+        String body = mockMvc.perform(get("/").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(body).contains("tetto 2000 kcal", "obiettivo 120 g", "obiettivo 225 g", "tetto 70 g", "tetto 22 g", "obiettivo 25 g");
     }
 
     /** La Home e' mobile-first: il riquadro «Da controllare» del core resta, in fondo alla pagina Oggi. */
@@ -105,6 +121,24 @@ class PagesRenderingTests {
         String fragment = mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", String.valueOf(pasta.getId())).param("quantity", "50")
                 .param("when", "evening")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(fragment).contains("20:00 · 50 g");
+    }
+
+    @Test
+    @Transactional
+    void aPartOfTheDayCanBeChosenWhenLoggingAPastDay() throws Exception {
+        Food pasta = foods.save(new FoodDraft(null, "Pasta di semola", FoodUnit.G, new Nutrients(new BigDecimal("350"), new BigDecimal("12"),
+                new BigDecimal("72"), new BigDecimal("1.5"), new BigDecimal("0.3")), FoodSource.MANUAL, null));
+        String yesterday = java.time.LocalDate.now().minusDays(1).toString();
+
+        // in un giorno passato non c'e' «adesso»: le quattro parti, con il pranzo proposto
+        String page = mockMvc.perform(get("/").param("date", yesterday)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("name=\"when\"", "value=\"morning\"", "value=\"evening\"").doesNotContain("value=\"now\"");
+        assertThat(page).containsPattern("value=\"lunch\"\\s+selected");
+
+        // la registrazione prende l'inizio della fascia scelta
+        String fragment = mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", String.valueOf(pasta.getId())).param("quantity", "50")
+                .param("date", yesterday).param("tab", "riepilogo").param("when", "evening")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(fragment).contains("19:00 · 50 g");
     }
 
     @Test
@@ -162,7 +196,7 @@ class PagesRenderingTests {
 
         String page = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(page).contains("Pane casereccio — 1 fetta").doesNotContain("Pane casereccio (g)");
+        assertThat(page).contains("Porzione: 1 fetta (30 g)").doesNotContain("Pane casereccio");
     }
 
     @Test
@@ -224,7 +258,7 @@ class PagesRenderingTests {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         // 80 g di pasta = 280 kcal, 10 ml di olio = 90 kcal: totale 370 in due righe che nominano il pasto
-        assertThat(fragment).contains("Pasta", "Olio", "Pasto A", "370", "2 registrazioni");
+        assertThat(fragment).contains("Pasta", "Olio", "Pasto A", "370");
     }
 
     @Test
@@ -262,11 +296,17 @@ class PagesRenderingTests {
                 new BigDecimal("0.2"), BigDecimal.ZERO, new BigDecimal("2.4")), FoodSource.MANUAL, null));
 
         assertThat(mockMvc.perform(get("/foods/" + mela.getId())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-                .contains("enctype=\"multipart/form-data\"", "/foods/" + mela.getId() + "/photo", "52 kcal");
+                .contains("enctype=\"multipart/form-data\"", "/foods/" + mela.getId() + "/photo", "/foods/" + mela.getId() + "/values", "value=\"52", "value=\"2.4");
         assertThat(mockMvc.perform(get("/foods")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
                 .contains("Mela", "/foods/" + mela.getId());
         assertThat(mockMvc.perform(get("/foods").param("q", "zzzz").param("sort", "kcalDesc")).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString()).doesNotContain("/foods/" + mela.getId());
+        // il filtro agisce mentre si scrive: la pagina intera ha il form htmx e nessun bottone, la richiesta htmx rende solo i risultati
+        assertThat(mockMvc.perform(get("/foods")).andReturn().getResponse().getContentAsString())
+                .contains("hx-get=\"/foods\"", "id=\"foods-results\"");
+        var live = mockMvc.perform(get("/foods").header("HX-Request", "true").header("HX-Target", "foods-results").param("q", "mel")).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(live.getContentAsString()).contains("id=\"foods-results\"", "/foods/" + mela.getId()).doesNotContain("<html", "foods-q");
+        assertThat(live.getHeader("HX-Replace-Url")).isEqualTo("/foods?q=mel&sort=name");
         String refused = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/foods/" + mela.getId() + "/photo")
                         .file(new org.springframework.mock.web.MockMultipartFile("images", "nota.txt", "text/plain", "ciao".getBytes())))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -311,7 +351,8 @@ class PagesRenderingTests {
     void theThemeSettingsSectionRendersAndTheDefaultPaletteEmitsNothing() throws Exception {
         assertThat(mockMvc.perform(get("/settings").param("module", "theme")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
                 .contains("Tavolozza");
-        assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString()).doesNotContain("--hexa-");
+        // il calendario del kit cita var(--hexa-space-scale) nelle sue classi: conta lo stile del tema, che con la tavolozza di partenza e' vuoto
+        assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString()).contains("<style id=\"hexa-theme\"></style>");
     }
 
     /** L'elenco delle registrazioni del giorno e' paginato: senza pagina si apre l'ultima, i link portano alle altre e la pagina e' un fragment a se'. */

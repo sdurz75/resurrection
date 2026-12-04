@@ -32,10 +32,7 @@ public class GoalService implements IGoals {
     public GoalTargets save(GoalTargets targets) {
         check(targets.kcal(), MAX_KCAL);
         check(targets.protein(), MAX_GRAMS);
-        check(targets.carbs(), MAX_GRAMS);
         check(targets.fat(), MAX_GRAMS);
-        check(targets.satFatMax(), MAX_GRAMS);
-        check(targets.fiber(), MAX_GRAMS);
         Goal goal = store.findMine().orElseGet(store::newForMe);
         goal.update(targets);
         return store.save(goal).targets();

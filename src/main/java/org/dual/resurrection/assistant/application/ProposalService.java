@@ -136,7 +136,7 @@ public class ProposalService implements IProposals {
             return;
         }
         if (existing.isPresent()) {
-            intake.logFood(existing.get().getId(), item.getQuantity(), proposal.getEatenAt(), IntakeSource.CHAT);
+            intake.logFood(existing.get().getId(), item.getQuantity(), proposal.getTitle(), proposal.getEatenAt(), IntakeSource.CHAT);
         } else {
             intake.logCustom(item.getName(), item.getQuantity(), item.getUnit(), item.per100(), proposal.getTitle(), proposal.getEatenAt(), IntakeSource.CHAT);
         }

@@ -12,11 +12,17 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>{@code labels}: una per punto (asse x), gia' formattate; {@code tips}: il testo del tooltip di ogni punto, gia' tradotto (anche per i punti senza
  *       valore: «non registrato» non e' zero); {@code links}: URL relativi al contesto (opzionale, un valore vuoto = nessun link), aperti al click;</li>
  *   <li>un valore {@code null} di una serie e' un buco: nessuna barra, la linea si spezza (o prosegue, con {@code spanGaps});</li>
- *   <li>{@code locale}: tag BCP 47 per formattare i numeri degli assi; {@code reference}: la linea dell'obiettivo (estende la scala).</li>
+ *   <li>{@code locale}: tag BCP 47 per formattare i numeri degli assi; {@code reference}: la linea dell'obiettivo (estende la scala); {@code average}: la linea tratteggiata della media del periodo (opzionale).</li>
  * </ul>
  */
 record ChartSpec(String locale, List<String> labels, List<String> tips, List<String> links, List<Series> series, Axis left, Axis right, Reference reference,
-                 boolean legend) {
+                 boolean legend, Reference average) {
+
+    /** Senza la linea della media (la usa solo il grafico a barre dell'andamento). */
+    ChartSpec(String locale, List<String> labels, List<String> tips, List<String> links, List<Series> series, Axis left, Axis right, Reference reference,
+              boolean legend) {
+        this(locale, labels, tips, links, series, left, right, reference, legend, null);
+    }
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 

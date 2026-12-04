@@ -18,6 +18,7 @@ import com.trenolab.hexa.core.web.PaginationSupport;
 import org.dual.resurrection.food.domain.Food;
 import org.dual.resurrection.food.domain.FoodPortion;
 import org.dual.resurrection.food.port.in.IFoods;
+import org.dual.resurrection.goal.domain.GoalTargets;
 import org.dual.resurrection.goal.port.in.IGoals;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.IntakeSource;
@@ -61,6 +62,10 @@ public class TodayController {
     static final String WHEN_NOW = "now";
     /** L'ora (nel fuso dell'app) a cui si registra una parte del giorno scelta a mano: dentro la sua fascia di {@link #partOfDay}. */
     private static final Map<String, Integer> PART_HOUR = Map.of("morning", 8, "lunch", 13, "afternoon", 17, "evening", 20);
+    /** L'ora a cui si registra una parte del giorno in un giorno passato: l'inizio della sua fascia di {@link #partOfDay} (la mattina dalle 6). */
+    private static final Map<String, Integer> PART_START = Map.of("morning", 6, "lunch", 11, "afternoon", 15, "evening", 19);
+    /** La parte del giorno proposta per un giorno passato (prima si registrava sempre a mezzogiorno). */
+    static final String PAST_DEFAULT_PART = "lunch";
     private static final int RECENT_MEALS = 4;
     private static final int RECENT_FOODS = 6;
     static final String TAB_LOG = "registra";
@@ -110,8 +115,8 @@ public class TodayController {
         for (FoodPortion portion : foods.allPortions()) {
             Food food = byId.get(portion.getFoodId());
             if (food != null) {
-                foodOptions.put(PORTION_PREFIX + portion.getId(), food.getName() + " — " + portion.getLabel() + " ("
-                        + portion.getAmount().stripTrailingZeros().toPlainString() + " " + food.getUnit().symbol() + ")");
+                foodOptions.put(PORTION_PREFIX + portion.getId(), messages.get("today.add.portionOption", portion.getLabel(),
+                        portion.getAmount().stripTrailingZeros().toPlainString() + " " + food.getUnit().symbol()));
             }
         }
         // una sola selezione per cibi, porzioni e pasti: i pasti hanno il prefisso MEAL_PREFIX
@@ -121,7 +126,8 @@ public class TodayController {
             foodOptions.put(MEAL_PREFIX + summary.meal().getId(), messages.get("today.add.mealOption", summary.meal().getName()));
         }
         model.addAttribute("foodOptions", foodOptions);
-        model.addAttribute("whenOptions", whenOptions());
+        model.addAttribute("whenOptions", whenOptions(day.equals(intake.today())));
+        model.addAttribute("whenDefault", day.equals(intake.today()) ? WHEN_NOW : PAST_DEFAULT_PART);
         // le scorciatoie a un tocco: solo i pasti usati piu' di recente (e che esistono ancora)
         Map<Long, String> recentMeals = new LinkedHashMap<>();
         for (Long id : intake.recentMealIds(RECENT_MEALS)) {
@@ -228,29 +234,33 @@ public class TodayController {
         model.addAttribute("dateIso", day.toString());
         model.addAttribute("dateLabel", day.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", locale)));
         model.addAttribute("isToday", day.equals(today));
+        model.addAttribute("todayIso", today.toString());
         model.addAttribute("prevIso", day.minusDays(1).toString());
         model.addAttribute("nextIso", day.plusDays(1).toString());
         model.addAttribute("hasNext", day.isBefore(today));
         model.addAttribute("totals", intake.totals(day));
-        model.addAttribute("fiberGoal", goals.current().fiber());
+        GoalTargets targets = goals.current();
+        model.addAttribute("goalTargets", targets);
+        model.addAttribute("fiberGoal", targets.fiber());
         List<org.dual.resurrection.intake.domain.Intake> whole = intake.day(day);
         // le schede laterali: una per parte del giorno, col numero di registrazioni; senza scelta si apre quella dell'ultima registrazione
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (String key : PARTS) {
             counts.put(key, 0);
         }
-        for (org.dual.resurrection.intake.domain.Intake entry : whole) {
-            counts.merge(partOfDay(entry.getEatenAt()), 1, Integer::sum);
+        List<EntryGroup> groups = EntryGroup.of(whole);
+        for (EntryGroup group : groups) {
+            counts.merge(partOfDay(group.first().getEatenAt()), 1, Integer::sum);
         }
         String part = requestedPart != null && counts.containsKey(requestedPart) ? requestedPart
                 : whole.isEmpty() ? PARTS.get(0) : partOfDay(whole.get(whole.size() - 1).getEatenAt());
         model.addAttribute("part", part);
         model.addAttribute("partTabs", counts);
-        List<org.dual.resurrection.intake.domain.Intake> all = whole.stream().filter(e -> partOfDay(e.getEatenAt()).equals(part)).toList();
+        List<EntryGroup> all = groups.stream().filter(g -> partOfDay(g.first().getEatenAt()).equals(part)).toList();
         int totalPages = Math.max(1, (all.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         // senza pagina si apre l'ultima (le registrazioni sono in ordine di orario: l'ultima registrata e' la piu' utile e una nuova ci finisce)
         int currentPage = requestedPage == null ? totalPages : Math.min(Math.max(requestedPage, 1), totalPages);
-        model.addAttribute("entries", all.subList((currentPage - 1) * PAGE_SIZE, Math.min(all.size(), currentPage * PAGE_SIZE)));
+        model.addAttribute("rows", all.subList((currentPage - 1) * PAGE_SIZE, Math.min(all.size(), currentPage * PAGE_SIZE)));
         model.addAttribute("currentPage", currentPage);
         model.addAttribute("totalPages", totalPages);
         model.addAttribute("totalElements", all.size());
@@ -276,11 +286,13 @@ public class TodayController {
         return hour < 11 ? "morning" : hour < 15 ? "lunch" : hour < 19 ? "afternoon" : "evening";
     }
 
-    /** Le scelte del momento per registrare oggi: «adesso» e le parti del giorno, esclusa quella in corso (che e' gia' «adesso»). */
-    private Map<String, String> whenOptions() {
-        String current = partOfDay(Instant.now());
+    /** Le scelte del momento: oggi «adesso» e le parti del giorno, esclusa quella in corso (che e' gia' «adesso»); un giorno passato, tutte le parti. */
+    private Map<String, String> whenOptions(boolean today) {
+        String current = today ? partOfDay(Instant.now()) : null;
         Map<String, String> options = new LinkedHashMap<>();
-        options.put(WHEN_NOW, messages.get("today.when.now"));
+        if (today) {
+            options.put(WHEN_NOW, messages.get("today.when.now"));
+        }
         for (String key : PARTS) {
             if (!key.equals(current)) {
                 options.put(key, messages.get("today.part." + key));
@@ -289,9 +301,12 @@ public class TodayController {
         return options;
     }
 
-    /** Quando si e' mangiato: un giorno passato a mezzogiorno; oggi, {@code when} = una parte del giorno (anche futura) o adesso (assente/sconosciuto, nullo). */
+    /**
+     * Quando si e' mangiato: oggi, {@code when} = una parte del giorno (anche futura, alla sua ora di {@link #PART_HOUR}) o adesso (assente/sconosciuto,
+     * nullo); un giorno passato, l'inizio della fascia della parte scelta ({@link #PART_START}) o, senza una parte, mezzogiorno.
+     */
     private Instant eatenAt(LocalDate day, String when) {
-        Integer hour = day.equals(intake.today()) && when != null ? PART_HOUR.get(when.strip()) : null;
+        Integer hour = when == null ? null : (day.equals(intake.today()) ? PART_HOUR : PART_START).get(when.strip());
         return hour == null ? atNoonIfPast(day) : day.atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant();
     }
 

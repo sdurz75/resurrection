@@ -18,8 +18,8 @@ public interface IIntakeStore {
 
     Optional<Intake> findById(long id);
 
-    /** I consumi collegati a un cibo ({@code food_id}) dal giorno {@code from} in poi, in ordine di data. */
-    List<Intake> findByFoodSince(long foodId, LocalDate from);
+    /** I consumi collegati a un cibo ({@code food_id}) dal giorno {@code from} al giorno {@code to}, estremi compresi, in ordine di data. */
+    List<Intake> findByFoodBetween(long foodId, LocalDate from, LocalDate to);
 
     void delete(Intake intake);
 

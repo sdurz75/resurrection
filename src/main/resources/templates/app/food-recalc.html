@@ -19,10 +19,19 @@
 
     <form th:action="@{/foods/{id}/recalculate(id=${food.id})}" method="get" class="flex flex-wrap items-end gap-3">
         <div class="w-44">
-            <label for="recalc-from" class="mt-0" th:text="#{intake.recalc.from}">Dal giorno</label>
+            <label for="recalc-from" class="mt-0" th:text="#{intake.recalc.from}">Giorno</label>
             <div class="relative" x-data="dateCalendar" x-bind="root">
                 <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#recalc-from}, clearable=false, title=null)}">
                     <input type="date" id="recalc-from" name="from" th:value="${fromIso}" th:max="${todayIso}" required>
+                </th:block>
+                <th:block th:replace="~{fragments/core/date-field :: ui(size=null)}"></th:block>
+            </div>
+        </div>
+        <div class="w-44">
+            <label for="recalc-to" class="mt-0" th:text="#{intake.recalc.to}">Giorno</label>
+            <div class="relative" x-data="dateCalendar" x-bind="root">
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#recalc-to}, clearable=false, title=null)}">
+                    <input type="date" id="recalc-to" name="to" th:value="${toIso}" th:max="${todayIso}" required>
                 </th:block>
                 <th:block th:replace="~{fragments/core/date-field :: ui(size=null)}"></th:block>
             </div>
@@ -38,10 +47,13 @@
             <li th:if="${preview.skippedUnit > 0}" class="text-ink-muted dark:text-ink-muted-dark" th:text="#{intake.recalc.skipped(${preview.skippedUnit})}">1 saltato</li>
             <li th:if="${preview.hasChanges()}" class="font-medium"
                 th:text="#{intake.recalc.delta(${#numbers.formatDecimal(preview.delta.kcal, 1, 0)}, ${#numbers.formatDecimal(preview.delta.protein, 1, 1)}, ${#numbers.formatDecimal(preview.delta.carbs, 1, 1)}, ${#numbers.formatDecimal(preview.delta.fat, 1, 1)})}">Differenza</li>
+            <li th:if="${preview.hasChanges() and preview.delta.fiber != null}" class="font-medium"
+                th:text="#{intake.recalc.deltaFiber(${#numbers.formatDecimal(preview.delta.fiber, 1, 1)})}">Differenza fibre</li>
         </ul>
         <p th:unless="${preview.hasChanges()}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{intake.recalc.nothing}">Niente da aggiornare.</p>
         <form th:if="${preview.hasChanges()}" th:action="@{/foods/{id}/recalculate(id=${food.id})}" method="post" class="flex flex-wrap gap-2">
             <input type="hidden" name="from" th:value="${fromIso}">
+            <input type="hidden" name="to" th:value="${toIso}">
             <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{intake.recalc.apply(${preview.changed})}, extraClass=null, size=null)}">Applica</button>
             <a th:replace="~{fragments/core/button :: neutralLink(href=@{/foods/{id}(id=${food.id})}, text=#{intake.recalc.back}, extraClass=null, size=null)}">Indietro</a>
         </form>
