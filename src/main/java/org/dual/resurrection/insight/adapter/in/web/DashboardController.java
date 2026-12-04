@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * L'andamento ({@code /dashboard}): una finestra di giorni (7, 30, 90 o un periodo scelto), le medie per giorno registrato contro gli obiettivi, la serie di
+ * L'andamento ({@code /trends}): una finestra di giorni (7, 30, 90 o un periodo scelto), le medie per giorno registrato contro gli obiettivi, la serie di
  * giorni consecutivi, il grafico di UN nutriente per giorno (si sceglie coi chip), la tabella dei dati, la ripartizione dell'energia e i cibi che pesano di
  * piu'. Stessa URL, due risposte: con htmx e bersaglio {@code #dashboard} solo il pannello (i chip fanno push dell'URL, cosi' ricarica e «indietro» tengono
  * la scelta); i chip del nutriente tengono la finestra di 7/30/90 giorni come tale, non come date fisse.
@@ -77,7 +77,7 @@ public class DashboardController {
     record Choice(String key, String label, boolean selected) {
     }
 
-    @GetMapping("/dashboard")
+    @GetMapping("/trends")
     public String dashboard(@RequestParam(required = false) Integer days, @RequestParam(required = false) String from,
                             @RequestParam(required = false) String to, @RequestParam(required = false) String metric, @RequestParam(required = false) String grain, Model model,
                             @RequestHeader(value = "HX-Target", required = false) String htmxTarget) {

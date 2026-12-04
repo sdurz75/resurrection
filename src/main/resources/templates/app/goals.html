@@ -6,7 +6,7 @@
 </head>
 <body>
 <div layout:fragment="breadcrumbs">
-    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath='/dashboard', parentText=#{dashboard.title}, current=#{goal.title})}"></nav>
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath='/trends', parentText=#{dashboard.title}, current=#{goal.title})}"></nav>
 </div>
 
 <div layout:fragment="content" class="flex max-w-xl flex-col gap-4">

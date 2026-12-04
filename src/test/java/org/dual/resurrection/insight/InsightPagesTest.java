@@ -53,11 +53,12 @@ class InsightPagesTest {
     void theDashboardShowsTilesChartAndTable() throws Exception {
         eatYesterday(pasta(), "200");
 
-        String page = mockMvc.perform(get("/dashboard")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String page = mockMvc.perform(get("/trends")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         // 200 g x 350 kcal / 100 = 700 kcal, l'unico giorno registrato
         assertThat(page).contains("aria-label=\"Percorso\"", "Andamento", "id=\"dashboard\"", "hx-push-url=\"true\"", "700", "1 su 7",
-                "serie attuale: 1 giorno", "media di 1 giorno registrato", "role=\"img\"", "Calorie per giorno (kcal)", "Mostra i dati", "non registrato", "Nessun obiettivo impostato");
+                "serie attuale: 1 giorno", "media di 1 giorno registrato", "role=\"img\"", "Calorie per giorno (kcal)", "Mostra i dati", "non registrato", "Nessun obiettivo impostato",
+                "role=\"tab\"", "Nutrizione", "href=\"/body\"");
         // il grafico e' un <hexa-chart> con la spec in JSON: una serie a barre, un link per giorno, i numeri col punto decimale
         assertThat(page).contains("<hexa-chart", "type=\"application/json\"", "\"type\":\"bar\"", "\"links\":[\"/?date=");
         assertThat(page).doesNotContain("<svg viewBox=\"0 0 360");
@@ -68,7 +69,7 @@ class InsightPagesTest {
         eatYesterday(pasta(), "100");
         assertThat(mockMvc.perform(get("/goals")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
                 .contains("id=\"goal-fiber\"", "value=\"25\"", "disabled");
-        assertThat(mockMvc.perform(get("/dashboard").param("days", "30").param("metric", "fiber")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+        assertThat(mockMvc.perform(get("/trends").param("days", "30").param("metric", "fiber")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
                 .contains("\"reference\":{\"value\":25");
         assertThat(mockMvc.perform(get("/").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
                 .contains("obiettivo 25 g");
@@ -78,16 +79,16 @@ class InsightPagesTest {
     void theChipsSwapOnlyTheBodyAndTheGoalLineAppearsOnceGoalsAreSet() throws Exception {
         eatYesterday(pasta(), "100");
         mockMvc.perform(post("/goals").param("kcal", "2000").param("protein", "").param("fat", ""))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/dashboard"));
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/trends"));
 
-        String fragment = mockMvc.perform(get("/dashboard").param("days", "30").param("metric", "satfat").header("HX-Request", "true")
+        String fragment = mockMvc.perform(get("/trends").param("days", "30").param("metric", "satfat").header("HX-Request", "true")
                         .header("HX-Target", "dashboard"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(fragment).startsWith("<div id=\"dashboard-body\"").doesNotContain("<html");
         assertThat(fragment).contains("Grassi saturi per giorno (g)", "tetto 22,2 g", "\"reference\":{\"value\":", "obiettivo 2.000", "aria-current=\"page\"");
         // i chip del nutriente tengono la finestra di 30 giorni come tale, non come date fisse
-        assertThat(fragment).contains("href=\"/dashboard?days=30&amp;metric=kcal&amp;grain=day\"");
+        assertThat(fragment).contains("href=\"/trends?days=30&amp;metric=kcal&amp;grain=day\"");
         // la progressione: tre serie (kcal, proteine, saturi), la media dei precedenti tratteggiata e i tre passi giorno/settimana/mese
         assertThat(fragment).contains("Progressione rispetto ai periodi precedenti", "Media dei precedenti", "\"dashed\":true",
                 "grain=week", "grain=month");
@@ -96,7 +97,7 @@ class InsightPagesTest {
     /** «Indietro» con la cache di htmx vuota: la richiesta ha HX-Request ma nessun bersaglio, e deve avere la pagina intera col layout. */
     @Test
     void aHistoryRestoreGetsTheWholePage() throws Exception {
-        String page = mockMvc.perform(get("/dashboard").param("days", "30").header("HX-Request", "true").header("HX-History-Restore-Request", "true"))
+        String page = mockMvc.perform(get("/trends").param("days", "30").header("HX-Request", "true").header("HX-History-Restore-Request", "true"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(page).contains("<html", "aria-label=\"Percorso\"", "id=\"dashboard-body\"");
@@ -104,7 +105,7 @@ class InsightPagesTest {
 
     @Test
     void anInvalidWindowFallsBackToSevenDaysWithAMessage() throws Exception {
-        String page = mockMvc.perform(get("/dashboard").param("from", "2026-12-31").param("to", "2026-01-01")).andExpect(status().isOk()).andReturn()
+        String page = mockMvc.perform(get("/trends").param("from", "2026-12-31").param("to", "2026-01-01")).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsString();
 
         assertThat(page).contains("Periodo non valido");
@@ -159,10 +160,10 @@ class InsightPagesTest {
                 .getBytes(StandardCharsets.UTF_8)));
 
         // 600 g di pasta = 2100 kcal assunte, 2200 consumate: bilancio -100
-        String page = mockMvc.perform(get("/dashboard")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String page = mockMvc.perform(get("/trends")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(page).contains("Consumate", "2.200", "Bilancio", "−100", "assunte − consumate, 1 giorno con entrambe", "Consum.");
 
-        String chart = mockMvc.perform(get("/dashboard").param("days", "7").param("metric", "balance").header("HX-Request", "true")
+        String chart = mockMvc.perform(get("/trends").param("days", "7").param("metric", "balance").header("HX-Request", "true")
                 .header("HX-Target", "dashboard")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(chart).contains("Bilancio per giorno (kcal)", "−100 kcal", "non disponibile");
 
@@ -172,7 +173,7 @@ class InsightPagesTest {
 
     @Test
     void withoutHealthDataTheBalanceChipsAreNotOffered() throws Exception {
-        String page = mockMvc.perform(get("/dashboard").param("metric", "balance")).andExpect(status().isOk()).andReturn().getResponse()
+        String page = mockMvc.perform(get("/trends").param("metric", "balance")).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString();
 
         assertThat(page).doesNotContain("metric=balance").contains("Calorie per giorno (kcal)");

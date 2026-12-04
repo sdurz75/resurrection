@@ -11,12 +11,12 @@
 <div th:fragment="panel" id="dashboard-body" class="flex flex-col gap-4">
     <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         <th:block th:each="w : ${windows}">
-            <a th:replace="~{fragments/core/chip :: filter(href=@{/dashboard(days=${w.key},metric=${metric},grain=${grain})}, text=${w.label}, selected=${w.selected}, hxTarget='#dashboard')}">7 giorni</a>
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(days=${w.key},metric=${metric},grain=${grain})}, text=${w.label}, selected=${w.selected}, hxTarget='#dashboard')}">7 giorni</a>
         </th:block>
     </div>
 
     <th:block th:replace="~{fragments/core/collapsible-section :: section(title=#{dashboard.custom.title}, summary=${rangeLabel}, open=${window == null}, body=~{::#dashboard-custom})}">
-        <form id="dashboard-custom" th:action="@{/dashboard}" method="get" th:hx-get="@{/dashboard}" hx-target="#dashboard" hx-swap="innerHTML"
+        <form id="dashboard-custom" th:action="@{/trends}" method="get" th:hx-get="@{/trends}" hx-target="#dashboard" hx-swap="innerHTML"
               class="flex flex-wrap items-end gap-3">
             <input type="hidden" name="metric" th:value="${metric}">
             <input type="hidden" name="grain" th:value="${grain}">
@@ -61,10 +61,10 @@
             <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 <th:block th:each="m : ${metrics}">
                     <th:block th:if="${window != null}">
-                        <a th:replace="~{fragments/core/chip :: filter(href=@{/dashboard(days=${window},metric=${m.key},grain=${grain})}, text=${m.label}, selected=${m.selected}, hxTarget='#dashboard')}">kcal</a>
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(days=${window},metric=${m.key},grain=${grain})}, text=${m.label}, selected=${m.selected}, hxTarget='#dashboard')}">kcal</a>
                     </th:block>
                     <th:block th:if="${window == null}">
-                        <a th:replace="~{fragments/core/chip :: filter(href=@{/dashboard(from=${fromIso},to=${toIso},metric=${m.key},grain=${grain})}, text=${m.label}, selected=${m.selected}, hxTarget='#dashboard')}">kcal</a>
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(from=${fromIso},to=${toIso},metric=${m.key},grain=${grain})}, text=${m.label}, selected=${m.selected}, hxTarget='#dashboard')}">kcal</a>
                     </th:block>
                 </th:block>
             </div>
@@ -114,10 +114,10 @@
             <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 <th:block th:each="g : ${grains}">
                     <th:block th:if="${window != null}">
-                        <a th:replace="~{fragments/core/chip :: filter(href=@{/dashboard(days=${window},metric=${metric},grain=${g.key})}, text=${g.label}, selected=${g.selected}, hxTarget='#dashboard')}">Giorno</a>
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(days=${window},metric=${metric},grain=${g.key})}, text=${g.label}, selected=${g.selected}, hxTarget='#dashboard')}">Giorno</a>
                     </th:block>
                     <th:block th:if="${window == null}">
-                        <a th:replace="~{fragments/core/chip :: filter(href=@{/dashboard(from=${fromIso},to=${toIso},metric=${metric},grain=${g.key})}, text=${g.label}, selected=${g.selected}, hxTarget='#dashboard')}">Giorno</a>
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(from=${fromIso},to=${toIso},metric=${metric},grain=${g.key})}, text=${g.label}, selected=${g.selected}, hxTarget='#dashboard')}">Giorno</a>
                     </th:block>
                 </th:block>
             </div>

@@ -10,12 +10,9 @@
 </div>
 
 <div layout:fragment="content" class="flex flex-col gap-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-            <h1 class="m-0" th:text="#{health.title}">Salute</h1>
-            <p class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{health.intro}">Dati importati da Apple Health.</p>
-        </div>
-        <a th:replace="~{fragments/core/button :: neutralLink(href=@{/body}, text=#{body.link}, extraClass=null, size=null)}">Corpo nel tempo</a>
+    <div>
+        <h1 class="m-0" th:text="#{health.title}">Salute</h1>
+        <p class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{health.intro}">Dati importati da Apple Health.</p>
     </div>
 
     <th:block th:replace="~{fragments/core/card :: section(title=#{health.import.title}, body=~{::#health-import}, href=null, linkText=null)}">

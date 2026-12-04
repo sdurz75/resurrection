@@ -39,7 +39,7 @@ Nella scheda **Allenamenti** vedi, per ognuno, durata, calorie attive e sforzo (
 
 ## Corpo nel tempo
 
-La pagina **Corpo** (dal pulsante «Corpo nel tempo» in Salute e in Andamento) mostra peso e giro vita con l'**apporto calorico** sovrapposto: la linea piena è il dato di salute (asse sinistro), le barre tenui sono le calorie medie per giorno registrato (asse destro). Un giorno senza pasti registrati non ha barra, non è «zero»; oggi, ancora in corso, non è contato. Peso e giro vita si misurano ogni tanto: i punti noti sono uniti da una linea. Su 182 giorni ogni punto è la media di una settimana.
+La pagina **Corpo** (scheda «Corpo» di Andamento) mostra peso e giro vita con l'**apporto calorico** sovrapposto: la linea piena è il dato di salute (asse sinistro), le barre tenui sono le calorie medie per giorno registrato (asse destro). Un giorno senza pasti registrati non ha barra, non è «zero»; oggi, ancora in corso, non è contato. Peso e giro vita si misurano ogni tanto: i punti noti sono uniti da una linea. Su 182 giorni ogni punto è la media di una settimana.
 
 Sotto, **Cuore e respiro**: frequenza cardiaca a riposo e camminando, HRV, VO2 max e respiro, una alla volta, con il **peso** a confronto (linea tratteggiata, asse destro). Se due linee vanno insieme non significa che una causi l'altra.
 

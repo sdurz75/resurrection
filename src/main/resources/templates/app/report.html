@@ -6,7 +6,7 @@
 </head>
 <body>
 <div layout:fragment="breadcrumbs">
-    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath='/dashboard', parentText=#{dashboard.title}, current=#{report.title})}"></nav>
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath='/trends', parentText=#{dashboard.title}, current=#{report.title})}"></nav>
 </div>
 
 <!-- Pensato per la stampa (anche in PDF dal menu del browser): solo testo e tabelle, i comandi spariscono in stampa (print:hidden). -->

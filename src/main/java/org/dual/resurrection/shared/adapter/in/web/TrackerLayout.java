@@ -21,7 +21,7 @@ class TrackerLayout implements ILayoutContributor {
         List<BottomNavEntry> entries = new java.util.ArrayList<>();
         if (access.can("tracker:use")) {
             entries.add(new BottomNavEntry("/", "bottomNav.today", "home"));
-            entries.add(new BottomNavEntry("/dashboard", "bottomNav.dashboard", "sliders"));
+            entries.add(new BottomNavEntry("/trends", "bottomNav.dashboard", "sliders"));
         }
         if (access.can("chat:use")) {
             entries.add(new BottomNavEntry("/deep-chat", "bottomNav.chat", "chat"));

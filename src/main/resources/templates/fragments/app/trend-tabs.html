@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/*
+  Le due schede dell'andamento: Nutrizione (/trends) e Corpo (/body). Sono link a due pagine: la scheda attiva la decide la pagina che le mostra.
+  `bar(active)` con active = nutrition | body.
+*/-->
+<th:block th:fragment="bar(active)">
+    <th:block th:replace="~{fragments/core/tabs :: list(extraClass='mb-4', body=~{::#trend-tabs})}">
+        <th:block id="trend-tabs">
+            <a th:replace="~{fragments/core/tabs :: tab(text=#{trends.tab.nutrition}, href=@{/trends}, hxTarget=null, selected=${active == 'nutrition'}, compact=false)}">Nutrizione</a>
+            <a th:replace="~{fragments/core/tabs :: tab(text=#{trends.tab.body}, href=@{/body}, hxTarget=null, selected=${active == 'body'}, compact=false)}">Corpo</a>
+        </th:block>
+    </th:block>
+</th:block>
+
+</body>
+</html>

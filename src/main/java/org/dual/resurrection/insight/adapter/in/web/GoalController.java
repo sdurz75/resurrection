@@ -43,7 +43,7 @@ public class GoalController {
         } else {
             try {
                 goals.save(new GoalTargets(Decimals.parse(kcal), Decimals.parse(protein), Decimals.parse(fat)));
-                return "redirect:/dashboard";
+                return "redirect:/trends";
             } catch (GoalRejectedException e) {
                 error = messages.get(e.messageKey());
             }

@@ -10,7 +10,7 @@
 <th:block th:fragment="links(inline)">
     <a th:replace="~{fragments/core/header :: navLink(path='/', text=#{header.nav.home})}">Home</a>
     <th:block th:if="${@access.can('tracker:use')}">
-        <a th:replace="~{fragments/core/header :: navLink(path='/dashboard', text=#{header.nav.dashboard})}">Andamento</a>
+        <a th:replace="~{fragments/core/header :: navLink(path='/trends', text=#{header.nav.dashboard})}">Andamento</a>
         <a th:replace="~{fragments/core/header :: navLink(path='/health', text=#{header.nav.health})}">Salute</a>
         <a th:replace="~{fragments/core/header :: navLink(path='/meals', text=#{header.nav.meals})}">Pasti</a>
         <a th:replace="~{fragments/core/header :: navLink(path='/foods', text=#{header.nav.foods})}">Cibi</a>
