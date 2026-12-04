@@ -74,7 +74,7 @@
                     <span class="text-caption uppercase tracking-wide text-ink-muted dark:text-ink-muted-dark" th:text="#{today.shortcuts.meals}">Pasti</span>
                     <div class="flex flex-wrap gap-2">
                         <th:block th:each="m, st : ${recentMeals}" th:with="tint=${tints[st.index % 6]}">
-                            <button th:replace="~{fragments/core/button :: neutral(type='button', text=${m.value}, hxGet=null, hxPost=@{/intake/meal(mealId=${m.key},date=${dateIso},tab='registra')}, hxTarget='#today-day', hxSwap='outerHTML', extraClass=${tint}, size=null)}">Pasto</button>
+                            <button th:replace="~{fragments/core/button :: neutral(type='button', text=${m.value}, hxGet=null, hxPost=@{/intake/meal(mealId=${m.key},date=${dateIso},tab='registra')}, hxTarget='#today-day', hxSwap='outerHTML', extraClass=${tint}, size='sm')}">Pasto</button>
                         </th:block>
                     </div>
                 </div>
@@ -85,7 +85,7 @@
                         <th:block th:each="f, st : ${recentFoods}" th:with="tint=${tints[st.index % 6]}">
                             <span class="contents" x-data th:data-food="${f.id}" th:data-quantity="${f.quantity}"
                                   x-on:click="const s = document.getElementById('intake-food'); s.value = $el.dataset.food; s.dispatchEvent(new Event('pines-select:sync')); const q = document.getElementById('intake-quantity'); q.value = $el.dataset.quantity; q.dispatchEvent(new Event('clear-field:sync')); q.focus(); q.select()">
-                                <button th:replace="~{fragments/core/button :: neutral(type='button', text=${f.label}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=${tint}, size=null)}">Cibo</button>
+                                <button th:replace="~{fragments/core/button :: neutral(type='button', text=${f.label}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=${tint}, size='sm')}">Cibo</button>
                             </span>
                         </th:block>
                     </div>
