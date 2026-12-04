@@ -28,7 +28,7 @@ import org.springframework.web.util.UriUtils;
 
 /**
  * I cibi con la loro foto: l'elenco a schede ({@code /foods}, con ricerca per nome e ordinamento) e la scheda di un cibo ({@code /foods/{id}}) dove si carica, sostituisce o toglie la foto e si modificano i valori per 100 (il salvataggio sta in {@code FoodRecalcController}, che
- * puo' proseguire col ricalcolo dei consumi). Nome, unita' e porzioni restano nel CRUD ({@code /crud/food-catalog}): un file non entra in un CRUD generico. Il file passa da {@code IFoods} (cioe' da
+ * puo' proseguire col ricalcolo dei consumi). Nome, unita' e porzioni restano nelle schede CRUD ({@code /crud/food-list}, {@code /crud/food-portion-list}): un file non entra in un CRUD generico. Il file passa da {@code IFoods} (cioe' da
  * {@code IImageStorageService}) e si serve da {@code /images/**}.
  */
 @Controller

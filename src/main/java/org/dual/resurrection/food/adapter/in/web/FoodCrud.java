@@ -24,7 +24,7 @@ import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.food.port.in.IFoods;
 import org.springframework.stereotype.Component;
 
-/** L'anagrafica dei cibi come CRUD ({@code /crud/foods}, nella pagina insieme alle porzioni). Valori per 100 g/ml. */
+/** L'anagrafica dei cibi come CRUD ({@code /crud/foods}, scheda «Cibi» di {@code FoodListPage}). Valori per 100 g/ml. */
 @Component
 class FoodCrud implements ICrudDefinition<FoodForm> {
 

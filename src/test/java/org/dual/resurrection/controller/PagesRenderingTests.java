@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Properties;
 import org.dual.resurrection.food.domain.Food;
 import org.dual.resurrection.food.domain.FoodDraft;
@@ -285,8 +286,11 @@ class PagesRenderingTests {
     }
 
     @Test
-    void theFoodsCrudPageRenders() throws Exception {
-        assertThat(mockMvc.perform(get("/crud/food-catalog")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).contains("Cibi", "Porzioni");
+    void theFoodsTabsRenderOnTheGalleryAndOnBothCrudPages() throws Exception {
+        for (String path : List.of("/foods", "/crud/food-list", "/crud/food-portion-list")) {
+            assertThat(mockMvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                    .contains("Galleria", "Cibi", "Porzioni", "/crud/food-list", "/crud/food-portion-list");
+        }
     }
 
     @Test

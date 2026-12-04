@@ -9,12 +9,10 @@
     <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath=null, parentText=null, current=#{foods.title})}"></nav>
 </div>
 
-<!-- I cibi a schede, con la foto se c'e', cercabili per nome e ordinabili. Valori, porzioni e creazione stanno nel CRUD (/crud/food-catalog); da qui si apre la scheda per la foto. -->
+<!-- Scheda «Galleria»: i cibi a schede, con la foto se c'e', cercabili per nome e ordinabili. Valori, porzioni e creazione stanno nelle altre due schede (CRUD); da qui si apre la scheda del cibo per la foto. -->
 <div layout:fragment="content" class="flex flex-col gap-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <h1 class="m-0" th:text="#{foods.title}">Cibi</h1>
-        <a th:replace="~{fragments/core/button :: neutralLink(href=@{/crud/food-catalog}, text=#{foods.manage}, extraClass=null, size=null)}">Valori e porzioni</a>
-    </div>
+    <h1 class="m-0" th:text="#{foods.title}">Cibi</h1>
+    <th:block th:replace="~{fragments/app/food-tabs :: bar(active='gallery')}"></th:block>
     <p class="m-0 hidden text-ink-muted md:block dark:text-ink-muted-dark" th:text="#{foods.intro}">Tocca un cibo per aggiungere o cambiare la foto.</p>
 
     <!-- il filtro agisce mentre si scrive (e al cambio dell'ordine): htmx sostituisce solo i risultati e l'indirizzo si aggiorna dal server -->
@@ -35,7 +33,7 @@
     <div th:fragment="results" id="foods-results" class="flex flex-col gap-4">
         <p th:if="${#lists.isEmpty(foods)}" class="m-0 text-ink-muted dark:text-ink-muted-dark">
             <span th:if="${#strings.isEmpty(q)}" th:text="#{today.add.noFoods}">Non hai ancora cibi.</span>
-            <a th:if="${#strings.isEmpty(q)}" th:href="@{/crud/food-catalog}" th:text="#{today.add.createFood}">Crea il primo cibo</a>
+            <a th:if="${#strings.isEmpty(q)}" th:href="@{/crud/food-list}" th:text="#{today.add.createFood}">Crea il primo cibo</a>
             <span th:unless="${#strings.isEmpty(q)}" th:text="#{foods.noMatch}">Nessun cibo corrisponde alla ricerca.</span>
         </p>
         <ul th:unless="${#lists.isEmpty(foods)}" class="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">

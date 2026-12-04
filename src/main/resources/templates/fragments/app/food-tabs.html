@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/*
+  Le tre schede dei cibi: galleria (/foods), cibi con i valori e porzioni (le due pagine CRUD). Sono link: la scheda attiva la decide la pagina che le mostra.
+  `bar(active)` con active = gallery | foods | portions; `foodsTab` e `portionsTab` non hanno parametri perche' sono gli header delle pagine CRUD (ICrudPage#headerFragment).
+*/-->
+<th:block th:fragment="bar(active)">
+    <th:block th:replace="~{fragments/core/tabs :: list(extraClass='mb-4', body=~{::#food-tabs})}">
+        <th:block id="food-tabs">
+            <a th:replace="~{fragments/core/tabs :: tab(text=#{foods.tab.gallery}, href=@{/foods}, hxTarget=null, selected=${active == 'gallery'}, compact=false)}">Galleria</a>
+            <a th:replace="~{fragments/core/tabs :: tab(text=#{foods.tab.foods}, href=@{/crud/food-list}, hxTarget=null, selected=${active == 'foods'}, compact=false)}">Cibi</a>
+            <a th:replace="~{fragments/core/tabs :: tab(text=#{foods.tab.portions}, href=@{/crud/food-portion-list}, hxTarget=null, selected=${active == 'portions'}, compact=false)}">Porzioni</a>
+        </th:block>
+    </th:block>
+</th:block>
+
+<th:block th:fragment="foodsTab"><th:block th:replace="~{fragments/app/food-tabs :: bar(active='foods')}"></th:block></th:block>
+<th:block th:fragment="portionsTab"><th:block th:replace="~{fragments/app/food-tabs :: bar(active='portions')}"></th:block></th:block>
+
+</body>
+</html>

@@ -94,7 +94,7 @@
         <div th:replace="~{fragments/core/image-dropzone :: fieldCropped(inputId='food-photo', formId='food-photo-form', maxBytes=8388608, maxFiles=1, compact=false, prompt=#{food.photo.prompt}, hint=#{food.photo.hint}, invalidType=#{food.photo.invalidType}, tooLarge=#{food.photo.tooLarge}, tooMany=#{food.photo.tooMany}, removeTitle=#{food.photo.removeFile}, crop='square', cropOutput=null, cropTitle=#{image.crop.title}, cropZoom=#{image.crop.zoom}, cropHint=#{image.crop.hint}, cropApply=#{image.crop.apply}, cropCancel=#{image.crop.cancel})}"></div>
         <div class="flex flex-wrap gap-2">
             <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{food.photo.save}, extraClass=null, size=null)}">Salva la foto</button>
-            <a th:replace="~{fragments/core/button :: neutralLink(href=@{/crud/food-catalog}, text=#{foods.manage}, extraClass=null, size=null)}">Valori e porzioni</a>
+            <a th:replace="~{fragments/core/button :: neutralLink(href=@{/crud/food-list}, text=#{foods.manage}, extraClass=null, size=null)}">Valori e porzioni</a>
         </div>
     </form>
 

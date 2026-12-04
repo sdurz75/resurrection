@@ -34,7 +34,7 @@
         <div id="today-add-body">
             <p th:if="${#maps.isEmpty(foodOptions)}" class="m-0 text-ink-muted dark:text-ink-muted-dark">
                 <span th:text="#{today.add.noFoods}">Non hai ancora cibi.</span>
-                <a th:href="@{/crud/food-catalog}" th:text="#{today.add.createFood}">Crea il primo cibo</a>
+                <a th:href="@{/crud/food-list}" th:text="#{today.add.createFood}">Crea il primo cibo</a>
             </p>
             <form th:unless="${#maps.isEmpty(foodOptions)}" th:action="@{/intake}" method="post" th:hx-post="@{/intake}" hx-target="#today-day" hx-swap="outerHTML"
                   hx-on::after-request="this.querySelector('[name=quantity]').value = ''" class="flex flex-wrap items-end gap-3">
