@@ -44,6 +44,9 @@ class ProposalFlowTest {
     @Autowired
     private IIntakeLog intake;
 
+    @Autowired
+    private org.dual.resurrection.meal.port.in.IMeals meals;
+
     private static Nutrients n(String kcal, String protein, String carbs, String fat, String satFat) {
         return new Nutrients(new BigDecimal(kcal), new BigDecimal(protein), new BigDecimal(carbs), new BigDecimal(fat), new BigDecimal(satFat));
     }
@@ -143,5 +146,36 @@ class ProposalFlowTest {
 
         assertThat(fragment).contains("Da confermare", "Pasta al pomodoro", "2 componenti stimati", "404", "Farro perlato", "Nuovo cibo per l&#39;elenco",
                 "hx-trigger=\"tracker-changed from:body, refresh-list from:body\"");
+    }
+
+    @Test
+    void aPortionAndAMealProposalAreAppliedOnceAndNeverLogAnything() throws Exception {
+        var food = foods.save(new org.dual.resurrection.food.domain.FoodDraft(null, "Farro", FoodUnit.G, n("335", "15", "67", "2.5", "0.4"), FoodSource.MANUAL, null));
+        ProposalView portion = proposals.propose(ProposalKind.PORTION, "Farro: 1 tazza", null, List.of(new ProposalLine("Farro", food.getId(), FoodUnit.G, null,
+                food.per100(), food.getSource(), null, new org.dual.resurrection.assistant.domain.ProposalPortion("1 tazza", new BigDecimal("70")))));
+        ProposalView meal = proposals.propose(ProposalKind.MEAL, "Farro e basta", null, List.of(new ProposalLine("Farro", food.getId(), FoodUnit.G,
+                new BigDecimal("70"), food.per100(), food.getSource(), null)));
+        assertThat(portion.proposal().getEatenAt()).isNull();
+        assertThat(meal.proposal().getEatenAt()).isNull();
+
+        for (ProposalView v : List.of(portion, meal)) {
+            mockMvc.perform(post("/proposals/" + v.proposal().getId() + "/accept").header("HX-Request", "true")).andExpect(status().isOk());
+            mockMvc.perform(post("/proposals/" + v.proposal().getId() + "/accept").header("HX-Request", "true")).andExpect(status().isOk());
+        }
+
+        assertThat(foods.portions(food.getId())).singleElement().satisfies(p -> assertThat(p.getLabel()).isEqualTo("1 tazza"));
+        assertThat(meals.list()).singleElement().satisfies(m -> assertThat(m.meal().getName()).isEqualTo("Farro e basta"));
+        assertThat(intake.day(intake.today())).isEmpty();
+        mockMvc.perform(get("/today/proposals").header("HX-Request", "true")).andExpect(status().isOk());
+    }
+
+    @Test
+    void aPortionOrMealProposalNeedsAnExistingFood() {
+        Nutrients farro = n("335", "15", "67", "2.5", "0.4");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> proposals.propose(ProposalKind.PORTION, "x", null, List.of(new ProposalLine("Farro", null, FoodUnit.G, null,
+                farro, FoodSource.MANUAL, null, new org.dual.resurrection.assistant.domain.ProposalPortion("1 tazza", new BigDecimal("70"))))))
+                .isInstanceOf(org.dual.resurrection.assistant.domain.ProposalRejectedException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> proposals.propose(ProposalKind.MEAL, "x", null, List.of(new ProposalLine("Farro", null, FoodUnit.G,
+                new BigDecimal("70"), farro, FoodSource.MANUAL, null)))).isInstanceOf(org.dual.resurrection.assistant.domain.ProposalRejectedException.class);
     }
 }

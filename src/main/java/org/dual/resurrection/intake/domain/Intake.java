@@ -113,6 +113,12 @@ public class Intake {
         this.fiber = nutrients.fiber();
     }
 
+    /** Cambia la quantita' (e i nutrienti, gia' ricalcolati per quella quantita'); data, orario, pasto e fonte non cambiano. */
+    public void changeQuantity(BigDecimal quantity, Nutrients nutrients) {
+        this.quantity = quantity;
+        recalculate(nutrients);
+    }
+
     public Nutrients nutrients() {
         return new Nutrients(kcal, protein, carbs, fat, satFat, fiber);
     }

@@ -26,6 +26,10 @@ import org.dual.resurrection.food.port.in.IFoods;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.IntakeSource;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
+import org.dual.resurrection.meal.port.in.IMeals;
+import org.dual.resurrection.meal.domain.MealRejectedException;
+import org.dual.resurrection.meal.domain.Meal;
+import org.dual.resurrection.food.domain.FoodPortion;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,12 +42,14 @@ public class ProposalService implements IProposals {
     private final IProposalStore store;
     private final IFoods foods;
     private final IIntakeLog intake;
+    private final IMeals meals;
     private final IDataScope scope;
 
-    public ProposalService(IProposalStore store, IFoods foods, IIntakeLog intake, IDataScope scope) {
+    public ProposalService(IProposalStore store, IFoods foods, IIntakeLog intake, IMeals meals, IDataScope scope) {
         this.store = store;
         this.foods = foods;
         this.intake = intake;
+        this.meals = meals;
         this.scope = scope;
     }
 
@@ -58,7 +64,7 @@ public class ProposalService implements IProposals {
             check(kind, line);
         }
         // Il momento si fissa ADESSO se la proposta registra qualcosa: confermata piu' tardi, finisce comunque nel giorno e nell'ora in cui e' nata.
-        boolean logs = kind == ProposalKind.INTAKE || lines.stream().anyMatch(line -> line.quantity() != null);
+        boolean logs = kind == ProposalKind.INTAKE || (kind == ProposalKind.FOOD && lines.stream().anyMatch(line -> line.quantity() != null));
         Instant at = eatenAt == null && logs ? Instant.now() : eatenAt;
         Proposal proposal = store.save(new Proposal(scope.ownerKey(), kind, cut(trimmed, 160), at));
         List<ProposalItem> items = new ArrayList<>();
@@ -91,9 +97,16 @@ public class ProposalService implements IProposals {
             return;
         }
         try {
-            for (ProposalItem item : store.items(id)) {
-                apply(proposal, item);
+            List<ProposalItem> items = store.items(id);
+            if (proposal.getKind() == ProposalKind.MEAL) {
+                applyMeal(proposal, items);
+            } else {
+                for (ProposalItem item : items) {
+                    apply(proposal, item);
+                }
             }
+        } catch (MealRejectedException e) {
+            throw new ProposalRejectedException(e.messageKey());
         } catch (FoodRejectedException e) {
             // La transazione si annulla: anche il passaggio ad ACCEPTED, la proposta resta da decidere.
             throw new ProposalRejectedException(e.messageKey());
@@ -119,8 +132,24 @@ public class ProposalService implements IProposals {
         }
     }
 
+    /** Un pasto: tutto o niente (la transazione e' quella di {@code accept}); un nome gia' usato o una voce rifiutata lo annulla per intero. */
+    private void applyMeal(Proposal proposal, List<ProposalItem> items) {
+        Meal meal = meals.create(proposal.getTitle());
+        for (ProposalItem item : items) {
+            meals.addItem(meal.getId(), item.getFoodId(), item.getQuantity());
+        }
+    }
+
     private void apply(Proposal proposal, ProposalItem item) {
         Optional<Food> existing = item.getFoodId() == null ? Optional.empty() : foods.find(item.getFoodId());
+        if (proposal.getKind() == ProposalKind.PORTION) {
+            Food food = existing.orElseThrow(() -> new FoodRejectedException("food.error.notFound"));
+            ProposalPortion portion = item.portion();
+            // Una porzione con lo stesso nome (senza maiuscole) si aggiorna, non si duplica: confermare due volte la stessa cosa non crea nulla in piu'.
+            FoodPortion same = foods.portions(food.getId()).stream().filter(p -> p.getLabel().equalsIgnoreCase(portion.label())).findFirst().orElse(null);
+            foods.savePortion(same == null ? null : same.getId(), food.getId(), same == null ? portion.label() : same.getLabel(), portion.amount());
+            return;
+        }
         if (proposal.getKind() == ProposalKind.FOOD) {
             ProposalPortion portion = item.portion();
             Food food = existing.orElseGet(() -> {
@@ -144,7 +173,7 @@ public class ProposalService implements IProposals {
 
     private static void check(ProposalKind kind, ProposalLine line) {
         boolean nameOk = line.name() != null && !line.name().isBlank();
-        boolean quantityOk = line.quantity() == null ? kind == ProposalKind.FOOD
+        boolean quantityOk = line.quantity() == null ? kind == ProposalKind.FOOD || kind == ProposalKind.PORTION
                 : line.quantity().signum() > 0 && line.quantity().compareTo(MAX_QUANTITY) <= 0;
         if (!nameOk || line.unit() == null || line.per100() == null || line.source() == null || !quantityOk) {
             throw new ProposalRejectedException("proposal.error.invalid");
@@ -154,7 +183,12 @@ public class ProposalService implements IProposals {
                 || portion.amount().compareTo(MAX_QUANTITY) > 0)) {
             throw new ProposalRejectedException("proposal.error.invalid");
         }
-        if (!line.per100().isPlausiblePer100()) {
+        // Porzione e pasto riguardano cibi che ci sono gia': i valori sono quelli dell'anagrafica, non una lettura nuova da controllare.
+        boolean existingFood = kind == ProposalKind.PORTION || kind == ProposalKind.MEAL;
+        if (existingFood && (line.foodId() == null || (kind == ProposalKind.PORTION && portion == null))) {
+            throw new ProposalRejectedException("proposal.error.invalid");
+        }
+        if (!existingFood && !line.per100().isPlausiblePer100()) {
             throw new ProposalRejectedException("proposal.error.implausible");
         }
     }

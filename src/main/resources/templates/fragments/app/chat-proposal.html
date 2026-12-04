@@ -11,13 +11,14 @@
     <div th:replace="~{fragments/core/card :: panel(id=null, size='compact', extraClass='flex max-w-full flex-col gap-2', body=~{::#chat-proposal-body})}">
         <th:block id="chat-proposal-body">
             <span class="text-meta text-ink-muted dark:text-ink-muted-dark"
-                  th:text="${part.data['kind'] == 'FOOD'} ? #{chat.proposal.kind.food} : #{chat.proposal.kind.intake}">Nuovo cibo da confermare</span>
+                  th:text="${part.data['kind'] == 'FOOD'} ? #{chat.proposal.kind.food} : (${part.data['kind'] == 'PORTION'} ? #{chat.proposal.kind.portion} : (${part.data['kind'] == 'MEAL'} ? #{chat.proposal.kind.meal} : #{chat.proposal.kind.intake}))">Nuovo cibo da confermare</span>
             <span class="font-semibold" th:text="${part.data['title']}">Yogurt greco</span>
             <ul class="m-0 list-none p-0">
                 <li th:each="item : ${part.data['items']}" class="flex flex-col py-1">
                     <span th:text="${item['quantity'] != null} ? |${item['name']} · ${item['quantity']} ${item['unit']}| : ${item['name']}">Yogurt · 150 g</span>
                     <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
                           th:text="${item['per100']} ? #{chat.proposal.per100(${item['unit']}, ${item['kcal']}, ${item['protein']}, ${item['carbs']}, ${item['fat']}, ${item['satFat']})} : #{chat.proposal.values(${item['kcal']}, ${item['protein']}, ${item['carbs']}, ${item['fat']}, ${item['satFat']})}">per 100 g: 97 kcal</span>
+                    <span th:if="${item['portion'] != null}" class="text-caption" th:text="#{chat.proposal.portion(${item['portion']})}">Porzione: 1 fetta = 30 g</span>
                     <a th:if="${item['sourceUrl'] != null}" th:href="${item['sourceUrl']}" rel="noopener noreferrer" target="_blank" class="text-caption"
                        th:text="#{chat.proposal.source}">Fonte</a>
                 </li>

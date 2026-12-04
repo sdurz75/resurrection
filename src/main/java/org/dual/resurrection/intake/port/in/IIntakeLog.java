@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.dual.resurrection.food.domain.FoodUnit;
 import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.intake.domain.DayTotals;
@@ -29,6 +30,16 @@ public interface IIntakeLog {
      * codice. {@code mealName} (o {@code null}) raggruppa le voci di uno stesso piatto.
      */
     Intake logCustom(String name, BigDecimal quantity, FoodUnit unit, Nutrients per100, String mealName, Instant eatenAt, IntakeSource source);
+
+    /** Un consumo della persona corrente; vuoto se non c'e' (o e' di un altro). */
+    Optional<Intake> find(long intakeId);
+
+    /**
+     * Imposta la quantita' di un consumo (valore ASSOLUTO, quindi ripetibile senza effetti in piu'): i nutrienti si ricalcolano dal cibo, se c'e' ancora e ha la
+     * stessa unita', altrimenti in proporzione a quelli registrati. Data, orario e pasto non cambiano. Un id inesistente (o altrui) e'
+     * {@code IntakeRejectedException}.
+     */
+    Intake changeQuantity(long intakeId, BigDecimal quantity);
 
     /** I consumi di un giorno, in ordine di orario. */
     List<Intake> day(LocalDate date);

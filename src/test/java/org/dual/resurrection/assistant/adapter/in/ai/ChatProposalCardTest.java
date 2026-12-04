@@ -67,6 +67,31 @@ class ChatProposalCardTest {
     }
 
     @Test
+    void aPortionCardShowsThePortionBeingProposed() {
+        Map<String, Object> row = item("Pane integrale", null, true, null);
+        row.put("portion", "1 fetta = 30 g");
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", 3L);
+        data.put("kind", "PORTION");
+        data.put("title", "Pane integrale: 1 fetta");
+        data.put("items", List.of(row));
+
+        assertThat(render(data)).contains("Nuova porzione da confermare", "Porzione: 1 fetta = 30 g");
+    }
+
+    @Test
+    void aMealCardShowsItsFoodsAndTheTotal() {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", 4L);
+        data.put("kind", "MEAL");
+        data.put("title", "Colazione");
+        data.put("items", List.of(item("Pane integrale", "60", false, null), item("Yogurt", "125", false, null)));
+        data.put("totalKcal", "220");
+
+        assertThat(render(data)).contains("Nuovo pasto da confermare", "Pane integrale · 60 g", "Totale: 220 kcal");
+    }
+
+    @Test
     void anEstimateCardShowsQuantitiesAndTheTotal() {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("id", 2L);

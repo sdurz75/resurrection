@@ -15,6 +15,18 @@ app:
   # Ricerca semantica (/search) spenta: per poche centinaia di cibi basta la ricerca tollerante in Postgres (pg_trgm + unaccent, vedi FoodRepository).
   search:
     enabled: false
+  knowledge:
+    crawl:
+      # Lettura di una pagina web da parte della chat (tool readWebPage): serve anche il permesso knowledge:crawl, non di base (lo assegna l'amministratore).
+      enabled: true
+  # Fasce orarie delle parti del giorno (schede di Oggi, «Quando» e chat). `from` = dove inizia la parte; `at` = l'ora a cui si registra una parte scelta a mano
+  # (oggi, anche non ancora arrivata) e deve stare dentro la sua fascia. La mattina arriva fino all'inizio del pranzo e comprende la notte: il suo `from` e'
+  # solo l'ora a cui si registra la mattina di un giorno passato. Orari HH:mm crescenti; un valore incoerente fa fallire l'avvio.
+  day-parts:
+    morning: {from: "06:00", at: "08:00"}
+    lunch: {from: "11:00", at: "13:00"}
+    afternoon: {from: "15:00", at: "17:00"}
+    evening: {from: "19:00", at: "20:00"}
   layout:
     # Navigazione: top (barra in alto; su mobile la barra in basso e il menu account, se l'app dichiara voci con ILayoutContributor#bottomNav) oppure sidebar
     # (menu laterale, selettore tema in fondo: NIENTE barra in basso su mobile).

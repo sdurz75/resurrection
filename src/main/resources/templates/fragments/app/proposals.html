@@ -14,7 +14,7 @@
                     <div class="flex min-w-0 flex-1 flex-col">
                         <span class="truncate" th:text="${p.proposal.title}">Yogurt greco</span>
                         <span class="text-caption text-ink-muted dark:text-ink-muted-dark"
-                              th:text="${p.proposal.kind.name() == 'FOOD'} ? (${p.total != null} ? #{proposal.kind.foodAndLog(${#numbers.formatDecimal(p.total.kcal, 1, 0)})} : #{proposal.kind.food}) : #{proposal.kind.intake(${p.items.size()}, ${#numbers.formatDecimal(p.total.kcal, 1, 0)})}">Nuovo cibo</span>
+                              th:text="${p.proposal.kind.name() == 'FOOD'} ? (${p.total != null} ? #{proposal.kind.foodAndLog(${#numbers.formatDecimal(p.total.kcal, 1, 0)})} : #{proposal.kind.food}) : (${p.proposal.kind.name() == 'PORTION'} ? #{proposal.kind.portion} : (${p.proposal.kind.name() == 'MEAL'} ? #{proposal.kind.meal(${p.items.size()}, ${#numbers.formatDecimal(p.total.kcal, 1, 0)})} : #{proposal.kind.intake(${p.items.size()}, ${#numbers.formatDecimal(p.total.kcal, 1, 0)})}))">Nuovo cibo</span>
                     </div>
                     <div class="flex items-center gap-2">
                         <button th:replace="~{fragments/core/button :: neutral(type='button', text=#{proposal.dismiss}, hxGet=null, hxPost=@{/proposals/{id}/dismiss(id=${p.proposal.id})}, hxTarget=null, hxSwap='none', extraClass=null, size='sm')}">Scarta</button>

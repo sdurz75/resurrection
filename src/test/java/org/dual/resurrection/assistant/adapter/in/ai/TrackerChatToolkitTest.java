@@ -21,6 +21,7 @@ import com.trenolab.hexa.core.storage.domain.UploadedFile;
 import com.trenolab.hexa.core.storage.port.in.IImageStorageService;
 import org.dual.resurrection.assistant.domain.LabelReading;
 import org.dual.resurrection.assistant.domain.ProposalKind;
+import org.dual.resurrection.assistant.domain.ProposalView;
 import org.dual.resurrection.assistant.domain.VisionUnreadableException;
 import org.dual.resurrection.assistant.port.in.IProposals;
 import org.dual.resurrection.assistant.port.out.INutritionVision;
@@ -30,7 +31,11 @@ import org.dual.resurrection.food.domain.FoodSource;
 import org.dual.resurrection.food.domain.FoodUnit;
 import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.food.port.in.IFoods;
+import org.dual.resurrection.goal.domain.GoalTargets;
+import org.dual.resurrection.goal.port.in.IGoals;
+import org.dual.resurrection.intake.domain.IntakeSource;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
+import org.dual.resurrection.meal.port.in.IMeals;
 import com.trenolab.hexa.ai.chat.port.in.IChatAttachments;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
@@ -62,6 +67,12 @@ class TrackerChatToolkitTest {
 
     @Autowired
     private IProposals proposals;
+
+    @Autowired
+    private IGoals goals;
+
+    @Autowired
+    private IMeals meals;
 
     @Autowired
     private IImageStorageService storage;
@@ -258,6 +269,125 @@ class TrackerChatToolkitTest {
                 new ToolContext(turn()));
 
         assertThat(answer).contains("Refused");
+        assertThat(proposals.pending()).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- contesto, correzioni, memoria strutturata
+
+    @Test
+    void aPeriodWithNothingLoggedStillReportsTheGoalsAndPointsToTheDaySummary() {
+        goals.save(new GoalTargets(new BigDecimal("2000"), new BigDecimal("100"), new BigDecimal("70")));
+
+        String answer = toolkit.analyzePeriod("today", "today");
+
+        assertThat(answer).contains("No logged days to average", "use daySummary", "Daily goals: 2000 kcal");
+    }
+
+    @Test
+    void aPeriodOfOnlyTodayIsLabelledAsPartialNotAsExcluded() {
+        intake.logFood(bread().getId(), new BigDecimal("100"), null, IntakeSource.UI);
+
+        assertThat(toolkit.analyzePeriod("today", "today")).contains("today only: partial").doesNotContain("excluded");
+    }
+
+    @Test
+    void theDaySummaryReportsTheGoalsAndWhatIsLeftComputedByTheCode() {
+        goals.save(new GoalTargets(new BigDecimal("2000"), new BigDecimal("100"), new BigDecimal("70")));
+        intake.logFood(bread().getId(), new BigDecimal("200"), null, IntakeSource.UI);
+
+        String answer = toolkit.daySummary("today");
+
+        assertThat(answer).contains("500 kcal", "Daily goals: 2000 kcal", "kcal 1500", "protein 82");
+        assertThat(answer).containsPattern("- #\\d+ Pane integrale 200 g");
+    }
+
+    @Test
+    void recentFoodsListsWhatWasLoggedLast() {
+        assertThat(toolkit.recentFoods()).isEqualTo("Nothing has been logged yet.");
+        Food bread = bread();
+        intake.logFood(bread.getId(), new BigDecimal("60"), null, IntakeSource.UI);
+
+        assertThat(toolkit.recentFoods()).contains("food #" + bread.getId() + " Pane integrale", "last 60 g");
+    }
+
+    @Test
+    void anEntryQuantityIsCorrectedByTheCodeAndDeletingTwiceIsHarmless() {
+        Food bread = bread();
+        long id = intake.logFood(bread.getId(), new BigDecimal("100"), null, IntakeSource.CHAT).getId();
+
+        String changed = toolkit.changeEntryQuantity(id, 40.0, null, null, new ToolContext(turn()));
+        assertThat(changed).contains("now 40 g", "100 kcal");
+        assertThat(intake.find(id).orElseThrow().getQuantity()).isEqualByComparingTo("40");
+
+        Food other = foods.save(new FoodDraft(null, "Latte", FoodUnit.ML, new Nutrients(new BigDecimal("46"), new BigDecimal("3.4"), new BigDecimal("5"),
+                new BigDecimal("1.6"), new BigDecimal("1")), FoodSource.MANUAL, null));
+        long otherPortion = foods.savePortion(null, other.getId(), "1 bicchiere", new BigDecimal("200")).getId();
+        assertThat(toolkit.changeEntryQuantity(id, null, otherPortion, 2.0, new ToolContext(turn()))).contains("does not belong");
+        long portion = foods.portions(bread.getId()).get(0).getId();
+        assertThat(toolkit.changeEntryQuantity(id, null, portion, 2.0, new ToolContext(turn()))).contains("now 60 g");
+
+        assertThat(toolkit.deleteEntry(id, new ToolContext(turn()))).contains("Deleted Pane integrale");
+        assertThat(intake.find(id)).isEmpty();
+        assertThat(toolkit.deleteEntry(id, new ToolContext(turn()))).contains("no entry #" + id);
+        assertThat(toolkit.changeEntryQuantity(id, 10.0, null, null, new ToolContext(turn()))).contains("no entry #" + id);
+    }
+
+    @Test
+    void unpromptedTurnsDoNotCorrectTheDiary() {
+        Food bread = bread();
+        long id = intake.logFood(bread.getId(), new BigDecimal("100"), null, IntakeSource.CHAT).getId();
+        Map<String, Object> context = turn();
+        context.put(ChatTurnContext.UNPROMPTED, true);
+
+        assertThat(toolkit.deleteEntry(id, new ToolContext(context))).contains("not available");
+        assertThat(toolkit.changeEntryQuantity(id, 10.0, null, null, new ToolContext(context))).contains("not available");
+        assertThat(intake.find(id)).isPresent();
+    }
+
+    @Test
+    void aPortionIsOnlyProposedAndSavedOnConfirmationAnExistingOneIsUpdated() {
+        Food bread = bread();
+
+        String answer = toolkit.proposePortion(bread.getId(), "1 panino", 80.0, new ToolContext(turn()));
+
+        assertThat(answer).contains("NOT saved yet");
+        assertThat(foods.portions(bread.getId())).extracting(p -> p.getLabel()).containsExactly("1 fetta");
+        ProposalView proposal = proposals.pending().get(0);
+        assertThat(proposal.proposal().getKind()).isEqualTo(ProposalKind.PORTION);
+        proposals.accept(proposal.proposal().getId());
+        assertThat(foods.portions(bread.getId())).extracting(p -> p.getLabel()).containsExactlyInAnyOrder("1 fetta", "1 panino");
+
+        // stessa porzione e stesso peso: niente da proporre; stesso nome e peso diverso: si aggiorna, senza duplicare
+        assertThat(toolkit.proposePortion(bread.getId(), "1 PANINO", 80.0, new ToolContext(turn()))).contains("Nothing to propose");
+        toolkit.proposePortion(bread.getId(), "1 PANINO", 90.0, new ToolContext(turn()));
+        proposals.accept(proposals.pending().get(0).proposal().getId());
+        assertThat(foods.portions(bread.getId())).hasSize(2).filteredOn(p -> p.getLabel().equals("1 panino")).singleElement()
+                .satisfies(p -> assertThat(p.getAmount()).isEqualByComparingTo("90"));
+        assertThat(toolkit.proposePortion(999999L, "x", 1.0, new ToolContext(turn()))).contains("no food #999999");
+    }
+
+    @Test
+    void aMealIsProposedFromLoggedEntriesAndSavedOnlyOnConfirmation() {
+        Food bread = bread();
+        long first = intake.logFood(bread.getId(), new BigDecimal("60"), null, IntakeSource.CHAT).getId();
+        long custom = intake.logCustom("Piatto da foto", new BigDecimal("100"), FoodUnit.G, new Nutrients(new BigDecimal("100"), BigDecimal.ONE,
+                BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO), null, null, IntakeSource.CHAT).getId();
+
+        assertThat(toolkit.proposeMeal("Colazione", List.of(first, custom), new ToolContext(turn()))).contains("cannot be part of a saved meal");
+        assertThat(proposals.pending()).isEmpty();
+
+        String answer = toolkit.proposeMeal("Colazione", List.of(first), new ToolContext(turn()));
+        assertThat(answer).contains("Proposed the meal", "150 kcal", "NOT saved yet");
+        assertThat(meals.list()).isEmpty();
+        ProposalView proposal = proposals.pending().get(0);
+        assertThat(proposal.proposal().getKind()).isEqualTo(ProposalKind.MEAL);
+
+        proposals.accept(proposal.proposal().getId());
+        assertThat(meals.list()).singleElement().satisfies(m -> assertThat(m.items()).isEqualTo(1));
+        assertThat(meals.detail(meals.list().get(0).meal().getId()).orElseThrow().lines()).singleElement()
+                .satisfies(l -> assertThat(l.item().getQuantity()).isEqualByComparingTo("60"));
+
+        assertThat(toolkit.proposeMeal("colazione", List.of(first), new ToolContext(turn()))).contains("already exists");
         assertThat(proposals.pending()).isEmpty();
     }
 }

@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import com.trenolab.hexa.core.authz.port.in.IDataScope;
 import org.dual.resurrection.food.domain.Food;
 import org.dual.resurrection.food.domain.FoodUnit;
@@ -100,6 +101,24 @@ public class IntakeService implements IIntakeLog {
                     quantity, food.getUnit(), food.forQuantity(quantity), source)));
         }
         return saved;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Intake> find(long intakeId) {
+        return store.findById(intakeId);
+    }
+
+    @Override
+    @Transactional
+    public Intake changeQuantity(long intakeId, BigDecimal quantity) {
+        checkQuantity(quantity);
+        Intake entry = store.findById(intakeId).orElseThrow(() -> new IntakeRejectedException("intake.error.entryNotFound"));
+        Food food = entry.getFoodId() == null ? null : foods.find(entry.getFoodId()).filter(f -> f.getUnit() == entry.getUnit()).orElse(null);
+        // Il cibo c'e' ancora: i valori attuali. Altrimenti (cibo cancellato o stima da foto) si scalano quelli registrati: il codice, mai il modello.
+        Nutrients fresh = food != null ? food.forQuantity(quantity) : entry.nutrients().per100From(entry.getQuantity()).forQuantity(quantity);
+        entry.changeQuantity(quantity, fresh);
+        return store.save(entry);
     }
 
     @Override

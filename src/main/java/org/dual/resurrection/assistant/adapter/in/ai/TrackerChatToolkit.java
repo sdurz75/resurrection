@@ -48,6 +48,7 @@ import org.dual.resurrection.health.port.in.IHealth;
 import org.dual.resurrection.intake.domain.DayTotals;
 import org.dual.resurrection.intake.domain.FoodShare;
 import org.dual.resurrection.intake.domain.WindowAnalysis;
+import org.dual.resurrection.intake.port.in.IDayParts;
 import org.dual.resurrection.intake.port.in.IIntakeAnalysis;
 import org.dual.resurrection.intake.domain.Intake;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
@@ -97,9 +98,10 @@ public class TrackerChatToolkit implements IChatToolkit {
     private final Messages messages;
     /** Pigro: IChatAttachments dipende da ChatService, che dipende dai toolkit; iniettarlo direttamente e' un ciclo di bean. */
     private final ObjectProvider<IChatAttachments> attachments;
+    private final IDayParts dayParts;
 
     public TrackerChatToolkit(IFoods foods, IMeals meals, IIntakeLog intake, IIntakeAnalysis analysis, IGoals goals, IHealth health, IProposals proposals,
-                              IPhotoReader photos, ISystemEvents systemEvents, Messages messages, ObjectProvider<IChatAttachments> attachments) {
+                              IPhotoReader photos, ISystemEvents systemEvents, Messages messages, ObjectProvider<IChatAttachments> attachments, IDayParts dayParts) {
         this.health = health;
         this.foods = foods;
         this.analysis = analysis;
@@ -111,6 +113,7 @@ public class TrackerChatToolkit implements IChatToolkit {
         this.systemEvents = systemEvents;
         this.messages = messages;
         this.attachments = attachments;
+        this.dayParts = dayParts;
     }
 
     /** Una registrazione fatta in questo turno, per il bottone «Annulla». */
@@ -209,10 +212,11 @@ public class TrackerChatToolkit implements IChatToolkit {
         }
     }
 
-    @Tool(description = "The totals (kcal, protein, carbs, fat, saturated fat) and the entries of a day. Read-only and free.")
+    @Tool(description = "The totals (kcal, protein, carbs, fat, saturated fat) and the entries of a day (each with its entry id #n), plus the daily goals and what is left. Read-only and free.")
     public String daySummary(@ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day) {
         try {
-            return summary(TurnMoment.day(day, intake.today()));
+            LocalDate date = TurnMoment.day(day, intake.today());
+            return summary(date) + "\n" + DayFacts.goalsAndRemaining(goals.current(), intake.totals(date));
         } catch (IllegalArgumentException e) {
             return e.getMessage() + NO_RETRY;
         } catch (RuntimeException e) {
@@ -236,10 +240,15 @@ public class TrackerChatToolkit implements IChatToolkit {
             StringBuilder out = new StringBuilder("Period " + a.from() + " to " + a.to() + ": " + a.daysLogged() + " of " + a.days().size()
                     + " days logged; current streak " + analysis.currentStreak() + " days.\n");
             if (a.average() == null) {
-                out.append("No logged days in this period.");
+                out.append("No logged days to average in this period.");
+                if (a.todayPartial()) {
+                    // Oggi e' in corso e non entra nelle medie: il quadro di oggi lo da' daySummary, con obiettivi e quanto resta.
+                    out.append(" Today is still in progress and is not averaged: use daySummary for today (it includes the goals and what is left).");
+                }
+                out.append('\n').append(g.isEmpty() ? "The user has no goals set (they can set them on the Goals page)." : "Daily goals: " + goalText(g));
                 return out.toString();
             }
-            out.append("Average per logged day (").append(a.averageDays()).append(" days").append(a.todayPartial() ? ", today excluded" : "").append("): ")
+            out.append("Average per logged day (").append(a.averageDays()).append(" days").append(averageNote(a)).append("): ")
                     .append(describe(a.average())).append('\n');
             if (!a.split().isEmpty()) {
                 out.append("Estimated energy split: protein ").append(a.split().proteinPct()).append("%, carbs ").append(a.split().carbsPct())
@@ -270,7 +279,18 @@ public class TrackerChatToolkit implements IChatToolkit {
         }
     }
 
-    private static String goalText(GoalTargets g) {
+    /** Se oggi e' nel periodo: o e' escluso dalla media (e' in corso) o ne e' l'unico giorno (media parziale): il modello lo deve dire giusto. */
+    private static String averageNote(WindowAnalysis a) {
+        if (!a.todayPartial()) {
+            return "";
+        }
+        if (a.averageDays() < a.daysLogged()) {
+            return ", today excluded because it is still in progress";
+        }
+        return a.days().get(a.days().size() - 1).entries() > 0 ? ", today only: partial, the day is still in progress" : "";
+    }
+
+    static String goalText(GoalTargets g) {
         List<String> parts = new ArrayList<>();
         if (g.kcal() != null) {
             parts.add(round(g.kcal()) + " kcal");
@@ -314,7 +334,7 @@ public class TrackerChatToolkit implements IChatToolkit {
                 return "A food id is required: call findFoods first.";
             }
             BigDecimal amount = amount(foodId, quantity, portionId, portionCount);
-            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
+            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now(), dayParts.current());
             if (!firstTime(context, "food:" + foodId + ":" + amount.toPlainString() + ":" + day + ":" + time)) {
                 return "Already logged in this turn: do not log it again.";
             }
@@ -346,7 +366,7 @@ public class TrackerChatToolkit implements IChatToolkit {
                 return "A meal id is required: call listMeals first.";
             }
             BigDecimal scale = multiplier == null ? BigDecimal.ONE : BigDecimal.valueOf(multiplier);
-            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
+            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now(), dayParts.current());
             if (!firstTime(context, "meal:" + mealId + ":" + scale.toPlainString() + ":" + day + ":" + time)) {
                 return "Already logged in this turn: do not log it again.";
             }
@@ -362,6 +382,153 @@ public class TrackerChatToolkit implements IChatToolkit {
             return refused(e.messageKey());
         } catch (RuntimeException e) {
             return failure("logMeal", e);
+        }
+    }
+
+    // ---------------------------------------------------------------- correzioni (scrittura diretta, ripetibile) e cose da ricordare (proposte da confermare)
+
+    @Tool(description = "The foods and saved meals the user logged most recently (latest first) with the last quantity used. Use it for 'the usual', "
+            + "'the same as yesterday' or when findFoods is ambiguous. Read-only and free.")
+    public String recentFoods() {
+        try {
+            StringBuilder out = new StringBuilder();
+            for (Intake entry : intake.recentFoodEntries(10)) {
+                out.append("- ").append(entry.getFoodId() == null ? "" : "food #" + entry.getFoodId() + " ").append(entry.getFoodName()).append(": last ")
+                        .append(plain(entry.getQuantity())).append(' ').append(entry.getUnit().symbol()).append(" on ").append(entry.getLocalDate()).append('\n');
+            }
+            for (Long mealId : intake.recentMealIds(5)) {
+                meals.find(mealId).ifPresent(m -> out.append("- meal #").append(m.getId()).append(' ').append(m.getName()).append('\n'));
+            }
+            return out.isEmpty() ? "Nothing has been logged yet." : out.toString().strip();
+        } catch (RuntimeException e) {
+            return failure("recentFoods", e);
+        }
+    }
+
+    @Tool(description = "Delete a logged entry by its id (#n from daySummary). Only when the user asks to remove or undo something already logged. If the entry was "
+            + "logged as part of a saved meal, the whole meal is removed. Deleting an entry that does not exist is harmless.")
+    public String deleteEntry(@ToolParam(description = "The entry id (#n from daySummary)") Long entryId, ToolContext toolContext) {
+        if (restricted(context(toolContext))) {
+            return "Changing the diary is not available in this turn. Do not retry; suggest the user does it from the Today page.";
+        }
+        try {
+            if (entryId == null) {
+                return "An entry id is required: call daySummary first.";
+            }
+            Optional<Intake> entry = intake.find(entryId);
+            if (entry.isEmpty()) {
+                return "There is no entry #" + entryId + " (already deleted, or never existed). Do not retry.";
+            }
+            LocalDate date = entry.get().getLocalDate();
+            String name = entry.get().getMealName() == null ? entry.get().getFoodName() : "meal \"" + entry.get().getMealName() + "\"";
+            intake.delete(entryId);
+            return "Deleted " + name + ".\n" + summary(date);
+        } catch (RuntimeException e) {
+            return failure("deleteEntry", e);
+        }
+    }
+
+    @Tool(description = "Correct the quantity of a logged entry (id #n from daySummary): give the new TOTAL quantity in the food's unit (g or ml), or a portion id "
+            + "with a count. The app recalculates the values. Only when the user corrects what they said they ate.")
+    public String changeEntryQuantity(@ToolParam(description = "The entry id (#n from daySummary)") Long entryId,
+                                      @ToolParam(description = "The new quantity in g or ml; omit when using a portion", required = false) Double quantity,
+                                      @ToolParam(description = "A portion id (portion #n from findFoods) of the entry's food", required = false) Long portionId,
+                                      @ToolParam(description = "How many portions; default 1", required = false) Double portionCount,
+                                      ToolContext toolContext) {
+        if (restricted(context(toolContext))) {
+            return "Changing the diary is not available in this turn. Do not retry; suggest the user does it from the Today page.";
+        }
+        try {
+            if (entryId == null) {
+                return "An entry id is required: call daySummary first.";
+            }
+            Intake entry = intake.find(entryId).orElse(null);
+            if (entry == null) {
+                return "There is no entry #" + entryId + ". Do not retry; call daySummary for the current ids.";
+            }
+            if (portionId != null && entry.getFoodId() == null) {
+                return "This entry is not linked to a food of the list, so it has no portions: give the quantity in " + entry.getUnit().symbol() + ". Do not retry with a portion.";
+            }
+            BigDecimal amount = portionId != null ? amount(entry.getFoodId(), null, portionId, portionCount) : amount(0, quantity, null, null);
+            Intake changed = intake.changeQuantity(entryId, amount);
+            return "Entry #" + entryId + " is now " + plain(changed.getQuantity()) + " " + changed.getUnit().symbol() + " of " + changed.getFoodName() + ": "
+                    + describe(changed.nutrients()) + ".\n" + summary(changed.getLocalDate());
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (IntakeRejectedException e) {
+            return refused(e.messageKey());
+        } catch (RuntimeException e) {
+            return failure("changeEntryQuantity", e);
+        }
+    }
+
+    @Tool(description = "Propose a named portion for a food that is already in the user's list (findFoods for the id), e.g. '1 slice' = 30 g, so it can be logged "
+            + "by portion from now on. Nothing is saved until the user presses Confirm under your reply. Only when the user states the size or agrees to one you "
+            + "suggested; never guess. If the food already has a portion with that name, confirming updates its size.")
+    public String proposePortion(@ToolParam(description = "The food id (#n from findFoods)") Long foodId,
+                                 @ToolParam(description = "The portion's name, e.g. '1 slice'") String label,
+                                 @ToolParam(description = "The portion's size in the food's unit (g or ml)") Double amount,
+                                 ToolContext toolContext) {
+        Map<String, Object> context = context(toolContext);
+        try {
+            if (foodId == null || label == null || label.isBlank() || amount == null) {
+                return "A food id, a portion name and its size are required. Ask the user for what is missing.";
+            }
+            Food food = foods.find(foodId).orElse(null);
+            if (food == null) {
+                return "There is no food #" + foodId + " in the user's list: call findFoods first. Do not retry.";
+            }
+            BigDecimal size = dec(amount);
+            if (foods.portions(foodId).stream().anyMatch(p -> p.getLabel().equalsIgnoreCase(label.strip()) && p.getAmount().compareTo(size) == 0)) {
+                return "The food already has the portion \"" + label.strip() + "\" = " + plain(size) + " " + food.getUnit().symbol() + ". Nothing to propose.";
+            }
+            ProposalView view = proposals.propose(ProposalKind.PORTION, food.getName() + ": " + label.strip(), null, List.of(new ProposalLine(food.getName(), food.getId(),
+                    food.getUnit(), null, food.per100(), food.getSource(), null, new ProposalPortion(label.strip(), size))));
+            track(context, view);
+            return "Proposed the portion \"" + label.strip() + "\" = " + plain(size) + " " + food.getUnit().symbol() + " for " + food.getName()
+                    + ". It is NOT saved yet: the user must press Confirm under your reply.";
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (ProposalRejectedException e) {
+            return refused(e.messageKey());
+        } catch (RuntimeException e) {
+            return failure("proposePortion", e);
+        }
+    }
+
+    @Tool(description = "Propose to save a usual meal (a shortcut such as 'usual breakfast') from entries the user already logged: pass a name and the entry ids "
+            + "(#n from daySummary) of the foods that make the meal; their quantities become the meal's. Nothing is saved until the user presses Confirm under "
+            + "your reply. Only when the user asks to save or remember a meal. Entries that are not linked to a food of the list (photo estimates) cannot be used.")
+    public String proposeMeal(@ToolParam(description = "The meal name, e.g. 'usual breakfast'") String name,
+                              @ToolParam(description = "The entry ids (#n from daySummary), at most 12") List<Long> entryIds,
+                              ToolContext toolContext) {
+        Map<String, Object> context = context(toolContext);
+        try {
+            if (name == null || name.isBlank() || entryIds == null || entryIds.isEmpty() || entryIds.size() > 12) {
+                return "A meal name and 1 to 12 entry ids (from daySummary) are required. Ask the user for what is missing.";
+            }
+            if (meals.list().stream().anyMatch(m -> m.meal().getName().equalsIgnoreCase(name.strip()))) {
+                return "A saved meal named \"" + name.strip() + "\" already exists. Do not retry; ask the user for another name.";
+            }
+            List<ProposalLine> lines = new ArrayList<>();
+            for (Long id : entryIds.stream().filter(java.util.Objects::nonNull).distinct().toList()) {
+                Intake entry = intake.find(id).orElse(null);
+                Food food = entry == null || entry.getFoodId() == null ? null : foods.find(entry.getFoodId()).orElse(null);
+                if (food == null) {
+                    return "Entry #" + id + " does not exist or is not linked to a food of the user's list, so it cannot be part of a saved meal. Do not retry; tell the user.";
+                }
+                lines.add(new ProposalLine(food.getName(), food.getId(), food.getUnit(), entry.getQuantity(), food.per100(), food.getSource(), null));
+            }
+            ProposalView view = proposals.propose(ProposalKind.MEAL, name.strip(), null, lines);
+            track(context, view);
+            return "Proposed the meal \"" + view.proposal().getTitle() + "\" with " + lines.size() + " foods, " + describe(view.total())
+                    + ". It is NOT saved yet: the user must press Confirm under your reply. Afterwards it can be logged with logMeal.";
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (ProposalRejectedException e) {
+            return refused(e.messageKey());
+        } catch (RuntimeException e) {
+            return failure("proposeMeal", e);
         }
     }
 
@@ -397,7 +564,7 @@ public class TrackerChatToolkit implements IChatToolkit {
                 throw new PortionNeededException("A portion-only food needs the size of its portion in " + ("ml".equalsIgnoreCase(unit) ? "ml" : "g")
                         + ". Ask the user, then call again with portionAmount.");
             }
-            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
+            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now(), dayParts.current());
             String url = sourceUrl == null || sourceUrl.isBlank() || !sourceUrl.strip().matches("(?i)https?://\\S{1,480}") ? null : sourceUrl.strip();
             Nutrients per100 = new Nutrients(dec(kcal), dec(protein), dec(carbs), dec(fat), dec(saturatedFat), fiber == null ? null : dec(fiber));
             ProposalView view = proposals.propose(ProposalKind.FOOD, name, logAt(at, logQuantity),
@@ -450,7 +617,7 @@ public class TrackerChatToolkit implements IChatToolkit {
             if (image.isEmpty()) {
                 return "No image was attached in this conversation. Ask the user to attach the photo of the label to their message.";
             }
-            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
+            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now(), dayParts.current());
             ProposalView view = photos.readLabel(image.get(), productName, logQuantity == null ? null : dec(logQuantity), logAt(at, logQuantity), portion);
             track(context, view);
             ProposalItem item = view.items().get(0);
@@ -487,7 +654,7 @@ public class TrackerChatToolkit implements IChatToolkit {
             if (image.isEmpty()) {
                 return "No image was attached in this conversation. Ask the user to attach the photo of the meal to their message.";
             }
-            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now());
+            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now(), dayParts.current());
             ProposalView view = photos.estimatePlate(image.get(), description, at);
             track(context, view);
             StringBuilder out = new StringBuilder("Estimated \"" + view.proposal().getTitle() + "\":\n");
@@ -530,7 +697,7 @@ public class TrackerChatToolkit implements IChatToolkit {
         DayTotals totals = intake.totals(date);
         StringBuilder out = new StringBuilder("Day " + date + " total (" + totals.entries() + " entries): " + describe(totals.total()));
         for (Intake entry : intake.day(date)) {
-            out.append("\n- ").append(entry.getFoodName()).append(' ').append(plain(entry.getQuantity())).append(' ').append(entry.getUnit().symbol())
+            out.append("\n- #").append(entry.getId()).append(' ').append(entry.getFoodName()).append(' ').append(plain(entry.getQuantity())).append(' ').append(entry.getUnit().symbol())
                     .append(": ").append(round(entry.nutrients().kcal())).append(" kcal");
         }
         return out.toString();
@@ -614,6 +781,9 @@ public class TrackerChatToolkit implements IChatToolkit {
             row.put("fat", plain(shown.fat()));
             row.put("satFat", plain(shown.satFat()));
             row.put("per100", item.getQuantity() == null);
+            if (item.portion() != null) {
+                row.put("portion", item.portion().label() + " = " + plain(item.portion().amount()) + " " + item.getUnit().symbol());
+            }
             row.put("source", item.getSource().name());
             row.put("sourceUrl", item.getSourceUrl());
             items.add(row);
@@ -644,7 +814,7 @@ public class TrackerChatToolkit implements IChatToolkit {
         return toolContext == null || toolContext.getContext() == null ? Map.of() : toolContext.getContext();
     }
 
-    private static String describe(Nutrients n) {
+    static String describe(Nutrients n) {
         return round(n.kcal()) + " kcal, protein " + plain(n.protein()) + " g, carbs " + plain(n.carbs()) + " g, fat " + plain(n.fat()) + " g (saturated "
                 + plain(n.satFat()) + " g)" + (n.fiber() == null ? "" : ", fibre " + plain(n.fiber()) + " g");
     }
@@ -653,7 +823,7 @@ public class TrackerChatToolkit implements IChatToolkit {
         return value.setScale(0, RoundingMode.HALF_UP).toPlainString();
     }
 
-    private static String plain(BigDecimal value) {
+    static String plain(BigDecimal value) {
         return value == null ? "" : value.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 

@@ -19,7 +19,7 @@ Cambiando giorno la scheda in cui sei resta la stessa.
 
 Le proposte della chat non ancora confermate (un cibo da etichetta, un piatto stimato da foto) compaiono nel riquadro **Da confermare**: **Conferma** la salva, **Scarta** la elimina. Vedi [Registrare dalla chat](06-registrare-dalla-chat.md).
 
-Con **Giorno prima** e **Giorno dopo** consulti gli altri giorni; quello che aggiungi mentre guardi un giorno passato viene registrato in quel giorno. Con **Quando** scegli la parte del giorno: oggi puoi registrare **Adesso** o in un'altra parte del giorno; in un giorno passato scegli fra **Mattina** (alle 6), **Pranzo** (alle 11, la scelta proposta), **Pomeriggio** (alle 15) e **Sera** (alle 19): la registrazione prende l'ora d'inizio di quella parte, anche con i bottoni dei pasti.
+Con **Giorno prima** e **Giorno dopo** consulti gli altri giorni; quello che aggiungi mentre guardi un giorno passato viene registrato in quel giorno. Con **Quando** scegli la parte del giorno: oggi puoi registrare **Adesso** o in un'altra parte del giorno; in un giorno passato scegli fra **Mattina**, **Pranzo** (la scelta proposta), **Pomeriggio** e **Sera**: la registrazione prende l'ora d'inizio di quella parte, anche con i bottoni dei pasti. Le fasce sono, di norma, mattina fino alle 11, pranzo 11-15, pomeriggio 15-19, sera dalle 19 (in un giorno passato la mattina si registra alle 6); chi amministra l'app può cambiarle.
 
 ## Cibi
 

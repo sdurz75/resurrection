@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -11,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import com.trenolab.hexa.core.authz.port.in.RequiresPermission;
 import com.trenolab.hexa.core.events.port.in.ISystemEvents;
 import com.trenolab.hexa.core.kernel.i18n.Messages;
@@ -20,8 +22,10 @@ import org.dual.resurrection.food.domain.FoodPortion;
 import org.dual.resurrection.food.port.in.IFoods;
 import org.dual.resurrection.goal.domain.GoalTargets;
 import org.dual.resurrection.goal.port.in.IGoals;
+import org.dual.resurrection.intake.domain.DayParts;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.IntakeSource;
+import org.dual.resurrection.intake.port.in.IDayParts;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
 import org.dual.resurrection.meal.domain.MealSummary;
 import org.dual.resurrection.meal.port.in.IMeals;
@@ -52,18 +56,14 @@ public class TodayController {
     static final String DAY_SLOT = "today-day-slot";
     /** Registrazioni per pagina nell'elenco del giorno. */
     static final int PAGE_SIZE = 10;
-    /** Le parti del giorno, in ordine: suffissi delle chiavi {@code today.part.*}. */
-    static final List<String> PARTS = List.of("morning", "lunch", "afternoon", "evening");
+    /** Le parti del giorno, in ordine: suffissi delle chiavi {@code today.part.*}. Gli orari sono configurabili ({@code app.day-parts.*}, {@code IDayParts}). */
+    static final List<String> PARTS = DayParts.KEYS;
     /** Nel select del cibo, {@code p<id>} e' una porzione con nome; un numero solo e' il cibo a peso. */
     static final String PORTION_PREFIX = "p";
     /** Prefisso del valore di un pasto nella selezione unica di cibi e pasti. */
     static final String MEAL_PREFIX = "m";
     /** Il momento scelto per «adesso» (valore del campo {@code when}). */
     static final String WHEN_NOW = "now";
-    /** L'ora (nel fuso dell'app) a cui si registra una parte del giorno scelta a mano: dentro la sua fascia di {@link #partOfDay}. */
-    private static final Map<String, Integer> PART_HOUR = Map.of("morning", 8, "lunch", 13, "afternoon", 17, "evening", 20);
-    /** L'ora a cui si registra una parte del giorno in un giorno passato: l'inizio della sua fascia di {@link #partOfDay} (la mattina dalle 6). */
-    private static final Map<String, Integer> PART_START = Map.of("morning", 6, "lunch", 11, "afternoon", 15, "evening", 19);
     /** La parte del giorno proposta per un giorno passato (prima si registrava sempre a mezzogiorno). */
     static final String PAST_DEFAULT_PART = "lunch";
     private static final int RECENT_MEALS = 4;
@@ -77,14 +77,16 @@ public class TodayController {
     private final ISystemEvents systemEvents;
     private final Messages messages;
     private final IGoals goals;
+    private final IDayParts dayParts;
 
-    public TodayController(IIntakeLog intake, IFoods foods, IMeals meals, ISystemEvents systemEvents, Messages messages, IGoals goals) {
+    public TodayController(IIntakeLog intake, IFoods foods, IMeals meals, ISystemEvents systemEvents, Messages messages, IGoals goals, IDayParts dayParts) {
         this.intake = intake;
         this.foods = foods;
         this.meals = meals;
         this.systemEvents = systemEvents;
         this.messages = messages;
         this.goals = goals;
+        this.dayParts = dayParts;
     }
 
     @GetMapping("/")
@@ -280,10 +282,9 @@ public class TodayController {
         model.addAttribute("error", error);
     }
 
-    /** La parte del giorno di un orario (fuso dell'app): mattina fino alle 11, pranzo 11-15, pomeriggio 15-19, sera dalle 19. Suffisso della chiave {@code today.part.*}. */
-    static String partOfDay(Instant eatenAt) {
-        int hour = eatenAt.atZone(ZoneId.systemDefault()).getHour();
-        return hour < 11 ? "morning" : hour < 15 ? "lunch" : hour < 19 ? "afternoon" : "evening";
+    /** La parte del giorno di un orario (fuso dell'app), secondo le fasce configurate. Suffisso della chiave {@code today.part.*}. */
+    private String partOfDay(Instant eatenAt) {
+        return dayParts.current().partOf(eatenAt, ZoneId.systemDefault());
     }
 
     /** Le scelte del momento: oggi «adesso» e le parti del giorno, esclusa quella in corso (che e' gia' «adesso»); un giorno passato, tutte le parti. */
@@ -302,12 +303,13 @@ public class TodayController {
     }
 
     /**
-     * Quando si e' mangiato: oggi, {@code when} = una parte del giorno (anche futura, alla sua ora di {@link #PART_HOUR}) o adesso (assente/sconosciuto,
-     * nullo); un giorno passato, l'inizio della fascia della parte scelta ({@link #PART_START}) o, senza una parte, mezzogiorno.
+     * Quando si e' mangiato: oggi, {@code when} = una parte del giorno (anche futura, alla sua ora di registrazione, {@code DayParts#at}) o adesso
+     * (assente/sconosciuto, nullo); un giorno passato, l'inizio della fascia della parte scelta ({@code DayParts#start}) o, senza una parte, mezzogiorno.
      */
     private Instant eatenAt(LocalDate day, String when) {
-        Integer hour = when == null ? null : (day.equals(intake.today()) ? PART_HOUR : PART_START).get(when.strip());
-        return hour == null ? atNoonIfPast(day) : day.atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant();
+        DayParts parts = dayParts.current();
+        Optional<LocalTime> time = when == null ? Optional.empty() : day.equals(intake.today()) ? parts.at(when.strip()) : parts.start(when.strip());
+        return time.map(t -> day.atTime(t).atZone(ZoneId.systemDefault()).toInstant()).orElseGet(() -> atNoonIfPast(day));
     }
 
     /** Un giorno passato si registra a mezzogiorno di quel giorno; oggi, adesso (nullo = adesso). */
