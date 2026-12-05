@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,6 +53,7 @@ import org.dual.resurrection.intake.domain.Intake;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.IntakeSource;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
+import org.dual.resurrection.intake.port.in.IUserZone;
 import org.dual.resurrection.meal.domain.MealRejectedException;
 import org.dual.resurrection.meal.domain.MealSummary;
 import org.dual.resurrection.meal.port.in.IMeals;
@@ -99,9 +99,11 @@ public class TrackerChatToolkit implements IChatToolkit {
     /** Pigro: IChatAttachments dipende da ChatService, che dipende dai toolkit; iniettarlo direttamente e' un ciclo di bean. */
     private final ObjectProvider<IChatAttachments> attachments;
     private final IDayParts dayParts;
+    private final IUserZone userZone;
 
     public TrackerChatToolkit(IFoods foods, IMeals meals, IIntakeLog intake, IIntakeAnalysis analysis, IGoals goals, IHealth health, IProposals proposals,
-                              IPhotoReader photos, ISystemEvents systemEvents, Messages messages, ObjectProvider<IChatAttachments> attachments, IDayParts dayParts) {
+                              IPhotoReader photos, ISystemEvents systemEvents, Messages messages, ObjectProvider<IChatAttachments> attachments, IDayParts dayParts,
+                              IUserZone userZone) {
         this.health = health;
         this.foods = foods;
         this.analysis = analysis;
@@ -114,6 +116,7 @@ public class TrackerChatToolkit implements IChatToolkit {
         this.messages = messages;
         this.attachments = attachments;
         this.dayParts = dayParts;
+        this.userZone = userZone;
     }
 
     /** Una registrazione fatta in questo turno, per il bottone «Annulla». */
@@ -334,14 +337,14 @@ public class TrackerChatToolkit implements IChatToolkit {
                 return "A food id is required: call findFoods first.";
             }
             BigDecimal amount = amount(foodId, quantity, portionId, portionCount);
-            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now(), dayParts.current());
+            Instant at = TurnMoment.resolve(day, time, intake.today(), userZone.zone(), Instant.now(), dayParts.current());
             if (!firstTime(context, "food:" + foodId + ":" + amount.toPlainString() + ":" + day + ":" + time)) {
                 return "Already logged in this turn: do not log it again.";
             }
             Intake entry = intake.logFood(foodId, amount, at, IntakeSource.CHAT);
             remember(context, entry);
-            return "Logged " + plain(entry.getQuantity()) + " " + entry.getUnit().symbol() + " of " + entry.getFoodName() + " on " + entry.getLocalDate() + ": "
-                    + describe(entry.nutrients()) + ". The user can undo it with the button under your reply.\n" + summary(entry.getLocalDate());
+            return "Logged " + plain(entry.getQuantity()) + " " + entry.getUnit().symbol() + " of " + entry.getFoodName() + " on " + entry.dateIn(userZone.zone()) + ": "
+                    + describe(entry.nutrients()) + ". The user can undo it with the button under your reply.\n" + summary(entry.dateIn(userZone.zone()));
         } catch (IllegalArgumentException e) {
             return e.getMessage() + NO_RETRY;
         } catch (IntakeRejectedException e) {
@@ -366,14 +369,14 @@ public class TrackerChatToolkit implements IChatToolkit {
                 return "A meal id is required: call listMeals first.";
             }
             BigDecimal scale = multiplier == null ? BigDecimal.ONE : BigDecimal.valueOf(multiplier);
-            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now(), dayParts.current());
+            Instant at = TurnMoment.resolve(day, time, intake.today(), userZone.zone(), Instant.now(), dayParts.current());
             if (!firstTime(context, "meal:" + mealId + ":" + scale.toPlainString() + ":" + day + ":" + time)) {
                 return "Already logged in this turn: do not log it again.";
             }
             List<Intake> entries = intake.logMeal(mealId, scale, at, IntakeSource.CHAT);
             entries.forEach(entry -> remember(context, entry));
             return "Logged meal \"" + entries.get(0).getMealName() + "\" (" + entries.size() + " entries). The user can undo each entry with the buttons under your reply.\n"
-                    + summary(entries.get(0).getLocalDate());
+                    + summary(entries.get(0).dateIn(userZone.zone()));
         } catch (IllegalArgumentException e) {
             return e.getMessage() + NO_RETRY;
         } catch (IntakeRejectedException e) {
@@ -394,7 +397,7 @@ public class TrackerChatToolkit implements IChatToolkit {
             StringBuilder out = new StringBuilder();
             for (Intake entry : intake.recentFoodEntries(10)) {
                 out.append("- ").append(entry.getFoodId() == null ? "" : "food #" + entry.getFoodId() + " ").append(entry.getFoodName()).append(": last ")
-                        .append(plain(entry.getQuantity())).append(' ').append(entry.getUnit().symbol()).append(" on ").append(entry.getLocalDate()).append('\n');
+                        .append(plain(entry.getQuantity())).append(' ').append(entry.getUnit().symbol()).append(" on ").append(entry.dateIn(userZone.zone())).append('\n');
             }
             for (Long mealId : intake.recentMealIds(5)) {
                 meals.find(mealId).ifPresent(m -> out.append("- meal #").append(m.getId()).append(' ').append(m.getName()).append('\n'));
@@ -419,7 +422,7 @@ public class TrackerChatToolkit implements IChatToolkit {
             if (entry.isEmpty()) {
                 return "There is no entry #" + entryId + " (already deleted, or never existed). Do not retry.";
             }
-            LocalDate date = entry.get().getLocalDate();
+            LocalDate date = entry.get().dateIn(userZone.zone());
             String name = entry.get().getMealName() == null ? entry.get().getFoodName() : "meal \"" + entry.get().getMealName() + "\"";
             intake.delete(entryId);
             return "Deleted " + name + ".\n" + summary(date);
@@ -452,7 +455,7 @@ public class TrackerChatToolkit implements IChatToolkit {
             BigDecimal amount = portionId != null ? amount(entry.getFoodId(), null, portionId, portionCount) : amount(0, quantity, null, null);
             Intake changed = intake.changeQuantity(entryId, amount);
             return "Entry #" + entryId + " is now " + plain(changed.getQuantity()) + " " + changed.getUnit().symbol() + " of " + changed.getFoodName() + ": "
-                    + describe(changed.nutrients()) + ".\n" + summary(changed.getLocalDate());
+                    + describe(changed.nutrients()) + ".\n" + summary(changed.dateIn(userZone.zone()));
         } catch (IllegalArgumentException e) {
             return e.getMessage() + NO_RETRY;
         } catch (IntakeRejectedException e) {
@@ -564,7 +567,7 @@ public class TrackerChatToolkit implements IChatToolkit {
                 throw new PortionNeededException("A portion-only food needs the size of its portion in " + ("ml".equalsIgnoreCase(unit) ? "ml" : "g")
                         + ". Ask the user, then call again with portionAmount.");
             }
-            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now(), dayParts.current());
+            Instant at = TurnMoment.resolve(day, time, intake.today(), userZone.zone(), Instant.now(), dayParts.current());
             String url = sourceUrl == null || sourceUrl.isBlank() || !sourceUrl.strip().matches("(?i)https?://\\S{1,480}") ? null : sourceUrl.strip();
             Nutrients per100 = new Nutrients(dec(kcal), dec(protein), dec(carbs), dec(fat), dec(saturatedFat), fiber == null ? null : dec(fiber));
             ProposalView view = proposals.propose(ProposalKind.FOOD, name, logAt(at, logQuantity),
@@ -617,7 +620,7 @@ public class TrackerChatToolkit implements IChatToolkit {
             if (image.isEmpty()) {
                 return "No image was attached in this conversation. Ask the user to attach the photo of the label to their message.";
             }
-            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now(), dayParts.current());
+            Instant at = TurnMoment.resolve(day, time, intake.today(), userZone.zone(), Instant.now(), dayParts.current());
             ProposalView view = photos.readLabel(image.get(), productName, logQuantity == null ? null : dec(logQuantity), logAt(at, logQuantity), portion);
             track(context, view);
             ProposalItem item = view.items().get(0);
@@ -654,7 +657,7 @@ public class TrackerChatToolkit implements IChatToolkit {
             if (image.isEmpty()) {
                 return "No image was attached in this conversation. Ask the user to attach the photo of the meal to their message.";
             }
-            Instant at = TurnMoment.resolve(day, time, intake.today(), ZoneId.systemDefault(), Instant.now(), dayParts.current());
+            Instant at = TurnMoment.resolve(day, time, intake.today(), userZone.zone(), Instant.now(), dayParts.current());
             ProposalView view = photos.estimatePlate(image.get(), description, at);
             track(context, view);
             StringBuilder out = new StringBuilder("Estimated \"" + view.proposal().getTitle() + "\":\n");

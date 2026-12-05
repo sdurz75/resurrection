@@ -45,8 +45,8 @@ class JpaHealthStore implements IHealthStore {
     }
 
     @Override
-    public List<HealthWorkout> workouts(LocalDate from, LocalDate to) {
-        return workouts.findByOwnerKeyAndLocalDateBetweenOrderByStartAtDesc(scope.ownerKey(), from, to);
+    public List<HealthWorkout> workouts(java.time.Instant from, java.time.Instant to) {
+        return workouts.findByOwnerKeyAndStartAtGreaterThanEqualAndStartAtLessThanOrderByStartAtDesc(scope.ownerKey(), from, to);
     }
 
     @Override
@@ -65,8 +65,8 @@ class JpaHealthStore implements IHealthStore {
     }
 
     @Override
-    public Optional<LocalDate> firstWorkoutDate() {
-        return Optional.ofNullable(workouts.firstDate(scope.ownerKey()));
+    public Optional<java.time.Instant> firstWorkoutAt() {
+        return Optional.ofNullable(workouts.firstStart(scope.ownerKey()));
     }
 
     @Override

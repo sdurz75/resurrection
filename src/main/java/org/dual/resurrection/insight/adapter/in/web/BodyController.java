@@ -1,5 +1,6 @@
 package org.dual.resurrection.insight.adapter.in.web;
 
+import org.dual.resurrection.intake.port.in.IUserZone;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
@@ -40,11 +41,13 @@ public class BodyController {
     private final IHealth health;
     private final IIntakeAnalysis analysis;
     private final Messages messages;
+    private final IUserZone userZone;
 
-    public BodyController(IHealth health, IIntakeAnalysis analysis, Messages messages) {
+    public BodyController(IHealth health, IIntakeAnalysis analysis, Messages messages, IUserZone userZone) {
         this.health = health;
         this.analysis = analysis;
         this.messages = messages;
+        this.userZone = userZone;
     }
 
     /**
@@ -94,7 +97,7 @@ public class BodyController {
                        @RequestHeader(value = "HX-Target", required = false) String htmxTarget) {
         Locale locale = LocaleContextHolder.getLocale();
         int window = days != null && WINDOWS.contains(days) ? days : 90;
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(userZone.zone());
         LocalDate from = today.minusDays(window - 1L);
         Map<LocalDate, HealthDay> healthDays = new HashMap<>();
         health.days(from, today).forEach(d -> healthDays.put(d.getLocalDate(), d));

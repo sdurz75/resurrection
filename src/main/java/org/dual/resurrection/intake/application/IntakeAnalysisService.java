@@ -11,11 +11,13 @@ import java.util.List;
 import java.util.Map;
 import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.intake.domain.DayTotals;
+import org.dual.resurrection.intake.domain.Days;
 import org.dual.resurrection.intake.domain.EnergySplit;
 import org.dual.resurrection.intake.domain.Intake;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.WindowAnalysis;
 import org.dual.resurrection.intake.port.in.IIntakeAnalysis;
+import org.dual.resurrection.intake.port.in.IUserZone;
 import org.dual.resurrection.intake.port.out.IIntakeStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -27,15 +29,18 @@ public class IntakeAnalysisService implements IIntakeAnalysis {
     private static final int TOP_FOODS = 10;
 
     private final IIntakeStore store;
+    private final IUserZone zone;
     private final Clock clock;
 
     @Autowired
-    public IntakeAnalysisService(IIntakeStore store) {
-        this(store, Clock.systemDefaultZone());
+    public IntakeAnalysisService(IIntakeStore store, IUserZone zone) {
+        this(store, zone, Clock.systemUTC());
     }
 
-    IntakeAnalysisService(IIntakeStore store, Clock clock) {
+    /** {@code clock} dice solo QUANDO e' adesso; i giorni sono quelli del fuso dell'utente ({@code zone}). */
+    IntakeAnalysisService(IIntakeStore store, IUserZone zone, Clock clock) {
         this.store = store;
+        this.zone = zone;
         this.clock = clock;
     }
 
@@ -43,16 +48,16 @@ public class IntakeAnalysisService implements IIntakeAnalysis {
     @Transactional(readOnly = true)
     public List<Intake> entries(LocalDate from, LocalDate to) {
         checkWindow(from, to);
-        return store.findBetween(from, to);
+        return store.findBetween(Days.start(from, zone.zone()), Days.end(to, zone.zone()));
     }
 
     @Override
     @Transactional(readOnly = true)
     public WindowAnalysis analyze(LocalDate from, LocalDate to) {
         checkWindow(from, to);
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = today();
         Map<LocalDate, DayTotals> logged = new HashMap<>();
-        for (DayTotals day : store.totalsByDay(from, to)) {
+        for (DayTotals day : store.totalsByDay(Days.start(from, zone.zone()), Days.end(to, zone.zone()), zone.zone())) {
             logged.put(day.date(), day);
         }
         List<DayTotals> days = new ArrayList<>();
@@ -76,22 +81,22 @@ public class IntakeAnalysisService implements IIntakeAnalysis {
         }
         Nutrients average = averageDays == 0 ? null : divide(averageSum, averageDays);
         return new WindowAnalysis(from, to, List.copyOf(days), logged.size(), total, average, averageDays, todayPartial, EnergySplit.of(total),
-                store.topFoods(from, to, TOP_FOODS));
+                store.topFoods(Days.start(from, zone.zone()), Days.end(to, zone.zone()), TOP_FOODS));
     }
 
     @Override
     @Transactional(readOnly = true)
     public WindowAnalysis lastDays(int days) {
         int n = Math.max(1, Math.min(days, MAX_DAYS));
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = today();
         return analyze(today.minusDays(n - 1L), today);
     }
 
     @Override
     @Transactional(readOnly = true)
     public int currentStreak() {
-        LocalDate today = LocalDate.now(clock);
-        List<LocalDate> loggedDays = store.loggedDaysSince(today.minusDays(MAX_DAYS));
+        LocalDate today = today();
+        List<LocalDate> loggedDays = store.loggedDaysSince(Days.start(today.minusDays(MAX_DAYS), zone.zone()), zone.zone());
         if (loggedDays.isEmpty()) {
             return 0;
         }
@@ -107,8 +112,12 @@ public class IntakeAnalysisService implements IIntakeAnalysis {
         return streak;
     }
 
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(zone.zone()));
+    }
+
     private void checkWindow(LocalDate from, LocalDate to) {
-        if (from == null || to == null || from.isAfter(to) || to.isAfter(LocalDate.now(clock)) || ChronoUnit.DAYS.between(from, to) + 1 > MAX_DAYS) {
+        if (from == null || to == null || from.isAfter(to) || to.isAfter(today()) || ChronoUnit.DAYS.between(from, to) + 1 > MAX_DAYS) {
             throw new IntakeRejectedException("intake.error.window");
         }
     }

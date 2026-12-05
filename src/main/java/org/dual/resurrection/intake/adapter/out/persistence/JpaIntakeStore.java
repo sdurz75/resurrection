@@ -1,6 +1,9 @@
 package org.dual.resurrection.intake.adapter.out.persistence;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import com.trenolab.hexa.core.authz.port.in.IDataScope;
@@ -29,12 +32,7 @@ class JpaIntakeStore implements IIntakeStore {
     }
 
     @Override
-    public List<Intake> findByDate(LocalDate date) {
-        return repository.findVisibleByDate(date, owner());
-    }
-
-    @Override
-    public List<Intake> findBetween(LocalDate from, LocalDate to) {
+    public List<Intake> findBetween(Instant from, Instant to) {
         return repository.findBetween(from, to, owner());
     }
 
@@ -44,7 +42,7 @@ class JpaIntakeStore implements IIntakeStore {
     }
 
     @Override
-    public List<Intake> findByFoodBetween(long foodId, LocalDate from, LocalDate to) {
+    public List<Intake> findByFoodBetween(long foodId, Instant from, Instant to) {
         return repository.findByFoodBetween(foodId, from, to, owner());
     }
 
@@ -54,13 +52,18 @@ class JpaIntakeStore implements IIntakeStore {
     }
 
     @Override
-    public List<DayTotals> totalsByDay(LocalDate from, LocalDate to) {
-        return repository.totalsByDay(owner(), from, to).stream()
-                .map(d -> new DayTotals(d.date(), new Nutrients(d.kcal(), d.protein(), d.carbs(), d.fat(), d.satFat(), d.fiber()), d.entries().intValue())).toList();
+    public List<DayTotals> totalsByDay(Instant from, Instant to, ZoneId zone) {
+        return repository.totalsByDay(owner(), from, to, zone.getId()).stream()
+                .map(r -> new DayTotals(LocalDate.parse((String) r[0]), new Nutrients(number(r[1]), number(r[2]), number(r[3]), number(r[4]), number(r[5]),
+                        r[6] == null ? null : number(r[6])), ((Number) r[7]).intValue())).toList();
+    }
+
+    private static BigDecimal number(Object value) {
+        return value instanceof BigDecimal d ? d : new BigDecimal(value.toString());
     }
 
     @Override
-    public List<FoodShare> topFoods(LocalDate from, LocalDate to, int limit) {
+    public List<FoodShare> topFoods(Instant from, Instant to, int limit) {
         return repository.topFoods(owner(), from, to, PageRequest.of(0, limit)).stream().map(f -> new FoodShare(f.name(), f.kcal(), f.times())).toList();
     }
 
@@ -83,8 +86,8 @@ class JpaIntakeStore implements IIntakeStore {
     }
 
     @Override
-    public List<LocalDate> loggedDaysSince(LocalDate from) {
-        return repository.loggedDaysSince(owner(), from);
+    public List<LocalDate> loggedDaysSince(Instant from, ZoneId zone) {
+        return repository.loggedDaysSince(owner(), from, zone.getId()).stream().map(LocalDate::parse).toList();
     }
 
     @Override

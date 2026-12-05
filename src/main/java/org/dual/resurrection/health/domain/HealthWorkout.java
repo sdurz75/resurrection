@@ -35,9 +35,6 @@ public class HealthWorkout {
     @Column(name = "end_at", nullable = false)
     private Instant endAt;
 
-    @Column(name = "local_date", nullable = false)
-    private LocalDate localDate;
-
     @Column(name = "duration_min", nullable = false)
     private BigDecimal durationMin;
 
@@ -72,12 +69,11 @@ public class HealthWorkout {
         this.externalId = externalId;
     }
 
-    /** Il giorno e' quello dell'inizio, nel fuso del dispositivo (un allenamento a cavallo della mezzanotte resta nel giorno in cui e' cominciato). */
+    /** Si salvano solo istanti assoluti; il giorno e' quello dell'inizio (un allenamento a cavallo della mezzanotte resta nel giorno in cui e' cominciato). */
     public void update(WorkoutValues v) {
         this.name = v.name();
         this.startAt = v.start().toInstant();
         this.endAt = v.end().toInstant();
-        this.localDate = v.start().toLocalDate();
         this.durationMin = v.durationMin();
         this.activeKcal = v.activeKcal();
         this.totalKcal = v.totalKcal();
@@ -118,8 +114,9 @@ public class HealthWorkout {
         return endAt;
     }
 
-    public LocalDate getLocalDate() {
-        return localDate;
+    /** Il giorno dell'inizio nel fuso dato (quello dell'utente): non e' salvato, si ricava dall'istante {@code start_at}. */
+    public LocalDate dateIn(java.time.ZoneId zone) {
+        return startAt.atZone(zone).toLocalDate();
     }
 
     public BigDecimal getDurationMin() {

@@ -55,6 +55,13 @@ class PagesRenderingTests {
     }
 
     @Test
+    void everyPageTellsTheServerTheBrowserTimeZone() throws Exception {
+        String body = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(body).contains("app_tz", "resolvedOptions().timeZone");
+    }
+
+    @Test
     void theSummaryTabHoldsTheTotalsAndNotTheEntryForm() throws Exception {
         String body = mockMvc.perform(get("/").param("tab", "riepilogo")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 

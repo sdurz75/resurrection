@@ -46,7 +46,7 @@ public interface IIntakeLog {
 
     DayTotals totals(LocalDate date);
 
-    /** Oggi nel fuso dell'app. */
+    /** Oggi nel fuso dell'utente ({@code IUserZone}). */
     LocalDate today();
 
     /** L'ultima registrazione di ciascun cibo preso da solo (non dentro un pasto), dalla piu' recente: le scorciatoie dei cibi, con l'ultima quantita'. */

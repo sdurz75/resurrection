@@ -32,9 +32,6 @@ public class Intake {
     @Column(name = "eaten_at", nullable = false)
     private Instant eatenAt;
 
-    @Column(name = "local_date", nullable = false)
-    private LocalDate localDate;
-
     @Column(name = "food_id")
     private Long foodId;
 
@@ -82,11 +79,10 @@ public class Intake {
     protected Intake() {
     }
 
-    public Intake(String ownerKey, Instant eatenAt, LocalDate localDate, Long foodId, String foodName, Long mealId, String mealName, BigDecimal quantity,
+    public Intake(String ownerKey, Instant eatenAt, Long foodId, String foodName, Long mealId, String mealName, BigDecimal quantity,
                   FoodUnit unit, Nutrients nutrients, IntakeSource source) {
         this.ownerKey = ownerKey;
         this.eatenAt = eatenAt;
-        this.localDate = localDate;
         this.foodId = foodId;
         this.foodName = foodName;
         this.mealId = mealId;
@@ -135,8 +131,9 @@ public class Intake {
         return eatenAt;
     }
 
-    public LocalDate getLocalDate() {
-        return localDate;
+    /** Il giorno di questa registrazione nel fuso dato (quello dell'utente): non e' salvato, si ricava dall'istante. */
+    public LocalDate dateIn(java.time.ZoneId zone) {
+        return eatenAt.atZone(zone).toLocalDate();
     }
 
     public Long getFoodId() {

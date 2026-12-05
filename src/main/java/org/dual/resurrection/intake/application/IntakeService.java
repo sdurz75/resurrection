@@ -14,11 +14,13 @@ import org.dual.resurrection.food.domain.FoodUnit;
 import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.food.port.in.IFoods;
 import org.dual.resurrection.intake.domain.DayTotals;
+import org.dual.resurrection.intake.domain.Days;
 import org.dual.resurrection.intake.domain.Intake;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.IntakeSource;
 import org.dual.resurrection.intake.domain.RecalcPreview;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
+import org.dual.resurrection.intake.port.in.IUserZone;
 import org.dual.resurrection.intake.port.out.IIntakeStore;
 import org.dual.resurrection.meal.domain.MealDetail;
 import org.dual.resurrection.meal.domain.MealLine;
@@ -36,18 +38,21 @@ public class IntakeService implements IIntakeLog {
     private final IFoods foods;
     private final IMeals meals;
     private final IDataScope scope;
+    private final IUserZone zone;
     private final Clock clock;
 
     @Autowired
-    public IntakeService(IIntakeStore store, IFoods foods, IMeals meals, IDataScope scope) {
-        this(store, foods, meals, scope, Clock.systemDefaultZone());
+    public IntakeService(IIntakeStore store, IFoods foods, IMeals meals, IDataScope scope, IUserZone zone) {
+        this(store, foods, meals, scope, zone, Clock.systemUTC());
     }
 
-    IntakeService(IIntakeStore store, IFoods foods, IMeals meals, IDataScope scope, Clock clock) {
+    /** {@code clock} dice solo QUANDO e' adesso (un istante); il giorno lo decide il fuso dell'utente ({@code zone}). */
+    IntakeService(IIntakeStore store, IFoods foods, IMeals meals, IDataScope scope, IUserZone zone, Clock clock) {
         this.store = store;
         this.foods = foods;
         this.meals = meals;
         this.scope = scope;
+        this.zone = zone;
         this.clock = clock;
     }
 
@@ -64,7 +69,7 @@ public class IntakeService implements IIntakeLog {
         String meal = mealName == null || mealName.isBlank() ? null : mealName.strip().substring(0, Math.min(mealName.strip().length(), 120));
         Food food = foods.find(foodId).orElseThrow(() -> new IntakeRejectedException("intake.error.foodNotFound"));
         Instant at = eatenAt == null ? clock.instant() : eatenAt;
-        return store.save(new Intake(scope.ownerKey(), at, localDate(at), food.getId(), food.getName(), null, meal, quantity, food.getUnit(),
+        return store.save(new Intake(scope.ownerKey(), at, food.getId(), food.getName(), null, meal, quantity, food.getUnit(),
                 food.forQuantity(quantity), source));
     }
 
@@ -78,7 +83,7 @@ public class IntakeService implements IIntakeLog {
         }
         String meal = mealName == null || mealName.isBlank() ? null : mealName.strip().substring(0, Math.min(mealName.strip().length(), 120));
         Instant at = eatenAt == null ? clock.instant() : eatenAt;
-        return store.save(new Intake(scope.ownerKey(), at, localDate(at), null, trimmed, null, meal, quantity, unit, per100.forQuantity(quantity), source));
+        return store.save(new Intake(scope.ownerKey(), at, null, trimmed, null, meal, quantity, unit, per100.forQuantity(quantity), source));
     }
 
     @Override
@@ -92,12 +97,11 @@ public class IntakeService implements IIntakeLog {
             throw new IntakeRejectedException("intake.error.mealEmpty");
         }
         Instant at = eatenAt == null ? clock.instant() : eatenAt;
-        LocalDate date = localDate(at);
         List<Intake> saved = new ArrayList<>();
         for (MealLine line : detail.lines()) {
             BigDecimal quantity = line.item().getQuantity().multiply(multiplier).setScale(2, RoundingMode.HALF_UP);
             Food food = line.food();
-            saved.add(store.save(new Intake(scope.ownerKey(), at, date, food.getId(), food.getName(), detail.meal().getId(), detail.meal().getName(),
+            saved.add(store.save(new Intake(scope.ownerKey(), at, food.getId(), food.getName(), detail.meal().getId(), detail.meal().getName(),
                     quantity, food.getUnit(), food.forQuantity(quantity), source)));
         }
         return saved;
@@ -124,13 +128,13 @@ public class IntakeService implements IIntakeLog {
     @Override
     @Transactional(readOnly = true)
     public List<Intake> day(LocalDate date) {
-        return store.findByDate(date);
+        return store.findBetween(Days.start(date, zone.zone()), Days.end(date, zone.zone()));
     }
 
     @Override
     @Transactional(readOnly = true)
     public DayTotals totals(LocalDate date) {
-        List<Intake> entries = store.findByDate(date);
+        List<Intake> entries = day(date);
         Nutrients total = Nutrients.ZERO;
         for (Intake entry : entries) {
             total = total.plus(entry.nutrients());
@@ -140,7 +144,7 @@ public class IntakeService implements IIntakeLog {
 
     @Override
     public LocalDate today() {
-        return LocalDate.now(clock);
+        return LocalDate.now(clock.withZone(zone.zone()));
     }
 
     @Override
@@ -164,7 +168,7 @@ public class IntakeService implements IIntakeLog {
                 return;
             }
             // un pasto si elimina per intero: tutte le voci con lo stesso nome e lo stesso orario
-            store.findByDate(entry.getLocalDate()).stream()
+            store.findBetween(entry.getEatenAt(), entry.getEatenAt().plus(1, java.time.temporal.ChronoUnit.MICROS)).stream()
                     .filter(e -> entry.getMealName().equals(e.getMealName()) && entry.getEatenAt().equals(e.getEatenAt()))
                     .forEach(store::delete);
         });
@@ -195,7 +199,7 @@ public class IntakeService implements IIntakeLog {
         int unchanged = 0;
         int skipped = 0;
         Nutrients delta = Nutrients.ZERO;
-        for (Intake entry : store.findByFoodBetween(foodId, from, to)) {
+        for (Intake entry : store.findByFoodBetween(foodId, Days.start(from, zone.zone()), Days.end(to, zone.zone()))) {
             if (entry.getUnit() != food.getUnit()) {
                 skipped++;
                 continue;
@@ -220,10 +224,6 @@ public class IntakeService implements IIntakeLog {
         boolean fiber = a.fiber() == null ? b.fiber() == null : b.fiber() != null && a.fiber().compareTo(b.fiber()) == 0;
         return fiber && a.kcal().compareTo(b.kcal()) == 0 && a.protein().compareTo(b.protein()) == 0 && a.carbs().compareTo(b.carbs()) == 0
                 && a.fat().compareTo(b.fat()) == 0 && a.satFat().compareTo(b.satFat()) == 0;
-    }
-
-    private LocalDate localDate(Instant at) {
-        return at.atZone(clock.getZone()).toLocalDate();
     }
 
     private static void checkQuantity(BigDecimal quantity) {

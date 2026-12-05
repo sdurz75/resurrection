@@ -10,7 +10,7 @@ import org.dual.resurrection.intake.domain.DayParts;
 
 /**
  * Il momento di un pasto come lo dice il modello: un giorno ({@code today}, {@code yesterday} o {@code YYYY-MM-DD}) e un orario {@code HH:mm} oppure una parte del giorno
- * ({@code now}, {@code morning}, {@code lunch}, {@code afternoon}, {@code evening}, con le fasce configurate in {@code DayParts}), entrambi locali e facoltativi. La conversione in istante la fa il codice nel fuso dell'app: il modello non scrive mai un istante. Oggi senza orario = adesso;
+ * ({@code now}, {@code morning}, {@code lunch}, {@code afternoon}, {@code evening}, con le fasce configurate in {@code DayParts}), entrambi locali e facoltativi. La conversione in istante la fa il codice nel fuso del browser dell'utente ({@code IUserZone}): il modello non scrive mai un istante. Oggi senza orario = adesso;
  * un altro giorno senza orario = mezzogiorno; una parte del giorno vale anche se non e' ancora arrivata. Un orario preciso nel futuro e i giorni oltre {@link #MAX_DAYS_BACK} sono rifiutati.
  */
 final class TurnMoment {

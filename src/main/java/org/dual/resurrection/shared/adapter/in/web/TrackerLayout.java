@@ -16,6 +16,12 @@ class TrackerLayout implements ILayoutContributor {
         this.access = access;
     }
 
+    /** Lo script che comunica al server il fuso del browser (cookie {@code app_tz}): in ogni pagina. */
+    @Override
+    public List<String> head(HttpServletRequest request) {
+        return List.of("fragments/app/browser-zone :: script");
+    }
+
     @Override
     public List<BottomNavEntry> bottomNav(HttpServletRequest request) {
         List<BottomNavEntry> entries = new java.util.ArrayList<>();

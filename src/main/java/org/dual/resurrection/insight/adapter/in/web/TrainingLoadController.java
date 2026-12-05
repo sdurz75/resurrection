@@ -1,5 +1,6 @@
 package org.dual.resurrection.insight.adapter.in.web;
 
+import org.dual.resurrection.intake.port.in.IUserZone;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -45,10 +46,12 @@ public class TrainingLoadController {
 
     private final IHealth health;
     private final Messages messages;
+    private final IUserZone userZone;
 
-    public TrainingLoadController(IHealth health, Messages messages) {
+    public TrainingLoadController(IHealth health, Messages messages, IUserZone userZone) {
         this.health = health;
         this.messages = messages;
+        this.userZone = userZone;
     }
 
     record Choice(String key, String label, boolean selected) {
@@ -63,21 +66,21 @@ public class TrainingLoadController {
                        @RequestHeader(value = "HX-Target", required = false) String htmxTarget) {
         Locale locale = LocaleContextHolder.getLocale();
         int window = days != null && WINDOWS.contains(days) ? days : 90;
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(userZone.zone());
         LocalDate from = today.minusDays(window - 1L);
 
         List<HealthWorkout> all = health.workouts(LocalDate.EPOCH, today);
         // i tipi del periodo, dal piu' frequente; un tipo sconosciuto (o vuoto) e' «tutti»
         Map<String, Integer> counts = new HashMap<>();
-        all.stream().filter(w -> !w.getLocalDate().isBefore(from)).forEach(w -> counts.merge(w.getName(), 1, Integer::sum));
+        all.stream().filter(w -> !w.dateIn(userZone.zone()).isBefore(from)).forEach(w -> counts.merge(w.getName(), 1, Integer::sum));
         List<String> names = counts.keySet().stream().sorted(Comparator.<String>comparingInt(counts::get).reversed().thenComparing(String.CASE_INSENSITIVE_ORDER)).toList();
         String selected = type != null && counts.containsKey(type) ? type : "";
         List<HealthWorkout> chosen = all.stream().filter(w -> selected.isEmpty() || w.getName().equals(selected)).toList();
 
         // il carico di ogni giorno (solo gli allenamenti con sforzo), nullo prima del primo allenamento importato (qualunque tipo: l'asse non si sposta col filtro)
-        LocalDate first = all.isEmpty() ? null : all.get(all.size() - 1).getLocalDate();
+        LocalDate first = all.isEmpty() ? null : all.get(all.size() - 1).dateIn(userZone.zone());
         Map<LocalDate, BigDecimal> perDay = new HashMap<>();
-        chosen.forEach(w -> perDay.merge(w.getLocalDate(), w.load() == null ? BigDecimal.ZERO : w.load(), BigDecimal::add));
+        chosen.forEach(w -> perDay.merge(w.dateIn(userZone.zone()), w.load() == null ? BigDecimal.ZERO : w.load(), BigDecimal::add));
         Function<LocalDate, BigDecimal> daily = d -> first == null || d.isBefore(first) ? null : perDay.getOrDefault(d, BigDecimal.ZERO);
 
         // il consumo medio del periodo: non dipende dal tipo scelto, resta sempre sul grafico
@@ -109,8 +112,8 @@ public class TrainingLoadController {
         rolling = trim(rolling, LoadChart.Point::value);
 
         String burnedLabel = messages.get("load.series.burned");
-        long inWindow = chosen.stream().filter(w -> !w.getLocalDate().isBefore(from)).count();
-        BigDecimal total = chosen.stream().filter(w -> !w.getLocalDate().isBefore(from)).map(HealthWorkout::load).filter(l -> l != null)
+        long inWindow = chosen.stream().filter(w -> !w.dateIn(userZone.zone()).isBefore(from)).count();
+        BigDecimal total = chosen.stream().filter(w -> !w.dateIn(userZone.zone()).isBefore(from)).map(HealthWorkout::load).filter(l -> l != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         String barsTitle = messages.get(bucket > 1 ? "load.chart.week.title" : "load.chart.day.title");
         String barsSummary = inWindow == 0 ? "" : messages.get("load.summary", inWindow, Numbers.kcal(total, locale));
@@ -135,7 +138,7 @@ public class TrainingLoadController {
         model.addAttribute("weekly", bucket > 1);
         model.addAttribute("hasWorkouts", inWindow > 0);
         model.addAttribute("burnedSummary", burned == null ? null : messages.get("load.burned.summary", Numbers.kcal(burned, locale), burnedDays));
-        model.addAttribute("withoutEffort", chosen.stream().filter(w -> !w.getLocalDate().isBefore(from) && w.load() == null).count());
+        model.addAttribute("withoutEffort", chosen.stream().filter(w -> !w.dateIn(userZone.zone()).isBefore(from) && w.load() == null).count());
         model.addAttribute("loadText", loadText(load, locale));
         model.addAttribute("loadNote", load.withoutEffort() > 0 ? messages.get("health.load.withoutEffort", load.withoutEffort()) : null);
         return "load".equals(htmxTarget) ? "fragments/app/training-load :: panel" : "app/training-load";

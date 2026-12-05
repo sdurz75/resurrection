@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{fragments/core/layout}">
+<head>
+    <title th:text="#{dayParts.title}">Fasce orarie</title>
+</head>
+<body>
+<div layout:fragment="breadcrumbs">
+    <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath='/', parentText=#{header.nav.home}, current=#{dayParts.title})}"></nav>
+</div>
+
+<div layout:fragment="content" class="flex max-w-xl flex-col gap-4">
+    <h1 class="m-0" th:text="#{dayParts.title}">Fasce orarie</h1>
+    <p th:if="${param.saved}" role="status" class="m-0 text-success dark:text-success-dark" th:text="#{dayParts.saved}">Salvato.</p>
+    <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
+
+    <form th:action="@{/day-parts/zone}" method="post" class="flex flex-col gap-3">
+        <div>
+            <label for="dp-zone" class="mt-0" th:text="#{dayParts.zone.label}">Fuso orario</label>
+            <div class="relative" x-data="pinesSelect" x-bind="root" data-searchable>
+                <select id="dp-zone" name="zone" class="sr-only" tabindex="-1" aria-hidden="true">
+                    <option value="" th:selected="${configuredZone == ''}" th:text="${browserZone != null} ? #{dayParts.zone.auto(${browserZone})} : #{dayParts.zone.autoUnknown}">Automatico</option>
+                    <option th:each="id : ${zoneOptions}" th:value="${id}" th:selected="${id == configuredZone}" th:text="${id}">Europe/Rome</option>
+                </select>
+                <div th:replace="~{fragments/core/select :: ui}"></div>
+            </div>
+            <p class="m-0 mt-1 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{dayParts.zone.current(${effectiveZone})}">In uso: Europe/Rome.</p>
+        </div>
+        <div th:replace="~{fragments/core/form-actions :: row(body=~{fragments/core/button :: primary(type='submit', text=#{dayParts.zone.save}, extraClass=null, size=null)})}"></div>
+    </form>
+</div>
+</body>
+</html>

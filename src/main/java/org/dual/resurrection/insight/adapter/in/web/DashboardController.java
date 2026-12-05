@@ -1,5 +1,6 @@
 package org.dual.resurrection.insight.adapter.in.web;
 
+import org.dual.resurrection.intake.port.in.IUserZone;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -47,12 +48,14 @@ public class DashboardController {
     private final IGoals goals;
     private final IHealth health;
     private final Messages messages;
+    private final IUserZone userZone;
 
-    public DashboardController(IIntakeAnalysis analysis, IGoals goals, IHealth health, Messages messages) {
+    public DashboardController(IIntakeAnalysis analysis, IGoals goals, IHealth health, Messages messages, IUserZone userZone) {
         this.analysis = analysis;
         this.goals = goals;
         this.health = health;
         this.messages = messages;
+        this.userZone = userZone;
     }
 
     record Tile(String label, String value, String hint, String tone) {
@@ -98,7 +101,7 @@ public class DashboardController {
             result = analysis.lastDays(window);
         }
         GoalTargets targets = goals.current();
-        EnergyBalance energy = EnergyBalance.of(result.days(), health.days(result.from(), result.to()), LocalDate.now(), health.typical());
+        EnergyBalance energy = EnergyBalance.of(result.days(), health.days(result.from(), result.to()), LocalDate.now(userZone.zone()), health.typical());
         Metric selected = Metric.parse(metric);
         if (selected.fromHealth() && !energy.hasData()) {
             selected = Metric.KCAL;
@@ -203,7 +206,7 @@ public class DashboardController {
     }
 
     private List<Trend> trends(String grain, Locale locale) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(userZone.zone());
         List<Period> periods = periods(grain, today, locale);
         WindowAnalysis range = analysis.analyze(periods.get(0).from(), today);
         Map<LocalDate, DayTotals> days = new LinkedHashMap<>();

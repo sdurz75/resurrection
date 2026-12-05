@@ -18,7 +18,7 @@ class EntryGroupTest {
 
     private static Intake entry(String food, String meal, Instant at, String kcal) {
         Nutrients n = new Nutrients(new BigDecimal(kcal), BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO, null);
-        return new Intake("local", at, LocalDate.of(2026, 12, 1), null, food, null, meal, new BigDecimal("100"), FoodUnit.G, n, IntakeSource.UI);
+        return new Intake("local", at, null, food, null, meal, new BigDecimal("100"), FoodUnit.G, n, IntakeSource.UI);
     }
 
     @Test

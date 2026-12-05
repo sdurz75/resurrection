@@ -1,5 +1,6 @@
 package org.dual.resurrection.health.adapter.in.web;
 
+import org.dual.resurrection.intake.port.in.IUserZone;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -48,10 +49,12 @@ public class HealthController {
 
     private final IHealth health;
     private final Messages messages;
+    private final IUserZone userZone;
 
-    public HealthController(IHealth health, Messages messages) {
+    public HealthController(IHealth health, Messages messages, IUserZone userZone) {
         this.health = health;
         this.messages = messages;
+        this.userZone = userZone;
     }
 
     /** {@code status} e' il testo dello stato; {@code counts} se conta adesso; {@code manual} se c'e' una scelta esplicita da poter annullare. */
@@ -133,7 +136,7 @@ public class HealthController {
 
     private void fill(Model model, String result, String error, String requestedTab, int requestedPage) {
         Locale locale = LocaleContextHolder.getLocale();
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(userZone.zone());
         DateTimeFormatter day = DateTimeFormatter.ofPattern("EEE d MMM", locale);
         String tab = TAB_WORKOUTS.equals(requestedTab) ? TAB_WORKOUTS : TAB_DAYS;
         List<DayRow> rows = new ArrayList<>();
@@ -164,7 +167,7 @@ public class HealthController {
             totalPages = pages(total);
             currentPage = clamp(requestedPage, totalPages);
             for (HealthWorkout w : slice(all, currentPage)) {
-                workouts.add(new WorkoutRow(w.getLocalDate().format(day), w.getName(), w.getDurationMin().setScale(0, RoundingMode.HALF_UP).toPlainString(),
+                workouts.add(new WorkoutRow(w.dateIn(userZone.zone()).format(day), w.getName(), w.getDurationMin().setScale(0, RoundingMode.HALF_UP).toPlainString(),
                         kcal(w.getActiveKcal(), locale), w.getEffort() == null ? "—" : w.getEffort().stripTrailingZeros().toPlainString()
                                 + (w.isEffortByUser() ? "" : " *"), w.load() == null ? "—" : w.load().toPlainString()));
             }

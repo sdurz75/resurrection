@@ -19,7 +19,8 @@ public interface IHealthStore {
 
     HealthDay saveDay(HealthDay day);
 
-    List<HealthWorkout> workouts(LocalDate from, LocalDate to);
+    /** Gli allenamenti con {@code from <= start_at < to} (finestra di istanti nel fuso dell'utente), dal piu' recente. */
+    List<HealthWorkout> workouts(java.time.Instant from, java.time.Instant to);
 
     List<HealthWorkout> workoutsWithIds(Collection<String> externalIds);
 
@@ -27,7 +28,8 @@ public interface IHealthStore {
 
     HealthWorkout saveWorkout(HealthWorkout workout);
 
-    Optional<LocalDate> firstWorkoutDate();
+    /** L'inizio del primo allenamento registrato. */
+    Optional<java.time.Instant> firstWorkoutAt();
 
     void reassignOwner(String from, String to);
 

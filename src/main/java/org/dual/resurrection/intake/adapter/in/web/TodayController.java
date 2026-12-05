@@ -27,6 +27,7 @@ import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.IntakeSource;
 import org.dual.resurrection.intake.port.in.IDayParts;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
+import org.dual.resurrection.intake.port.in.IUserZone;
 import org.dual.resurrection.meal.domain.MealSummary;
 import org.dual.resurrection.meal.port.in.IMeals;
 import org.dual.resurrection.shared.adapter.in.web.Decimals;
@@ -78,8 +79,10 @@ public class TodayController {
     private final Messages messages;
     private final IGoals goals;
     private final IDayParts dayParts;
+    private final IUserZone userZone;
 
-    public TodayController(IIntakeLog intake, IFoods foods, IMeals meals, ISystemEvents systemEvents, Messages messages, IGoals goals, IDayParts dayParts) {
+    public TodayController(IIntakeLog intake, IFoods foods, IMeals meals, ISystemEvents systemEvents, Messages messages, IGoals goals, IDayParts dayParts,
+                           IUserZone userZone) {
         this.intake = intake;
         this.foods = foods;
         this.meals = meals;
@@ -87,6 +90,7 @@ public class TodayController {
         this.messages = messages;
         this.goals = goals;
         this.dayParts = dayParts;
+        this.userZone = userZone;
     }
 
     @GetMapping("/")
@@ -229,6 +233,9 @@ public class TodayController {
     }
 
     private void fillDay(Model model, LocalDate day, String error, String tab, Integer requestedPage, String requestedPart) {
+        ZoneId zone = userZone.zone();
+        DayParts bands = dayParts.current();
+        model.addAttribute("zone", zone);
         model.addAttribute("tab", TAB_LOG.equals(tab) ? TAB_LOG : TAB_SUMMARY);
         Locale locale = LocaleContextHolder.getLocale();
         LocalDate today = intake.today();
@@ -255,13 +262,13 @@ public class TodayController {
         }
         List<EntryGroup> groups = EntryGroup.of(whole);
         for (EntryGroup group : groups) {
-            counts.merge(partOfDay(group.first().getEatenAt()), 1, Integer::sum);
+            counts.merge(bands.partOf(group.first().getEatenAt(), zone), 1, Integer::sum);
         }
         String part = requestedPart != null && counts.containsKey(requestedPart) ? requestedPart
-                : whole.isEmpty() ? PARTS.get(0) : partOfDay(whole.get(whole.size() - 1).getEatenAt());
+                : whole.isEmpty() ? PARTS.get(0) : bands.partOf(whole.get(whole.size() - 1).getEatenAt(), zone);
         model.addAttribute("part", part);
         model.addAttribute("partTabs", counts);
-        List<EntryGroup> all = groups.stream().filter(g -> partOfDay(g.first().getEatenAt()).equals(part)).toList();
+        List<EntryGroup> all = groups.stream().filter(g -> bands.partOf(g.first().getEatenAt(), zone).equals(part)).toList();
         int totalPages = Math.max(1, (all.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         // senza pagina si apre l'ultima (le registrazioni sono in ordine di orario: l'ultima registrata e' la piu' utile e una nuova ci finisce)
         int currentPage = requestedPage == null ? totalPages : Math.min(Math.max(requestedPage, 1), totalPages);
@@ -285,14 +292,9 @@ public class TodayController {
         model.addAttribute("error", error);
     }
 
-    /** La parte del giorno di un orario (fuso dell'app), secondo le fasce configurate. Suffisso della chiave {@code today.part.*}. */
-    private String partOfDay(Instant eatenAt) {
-        return dayParts.current().partOf(eatenAt, ZoneId.systemDefault());
-    }
-
     /** Le scelte del momento: oggi «adesso» e le parti del giorno, esclusa quella in corso (che e' gia' «adesso»); un giorno passato, tutte le parti. */
     private Map<String, String> whenOptions(boolean today) {
-        String current = today ? partOfDay(Instant.now()) : null;
+        String current = today ? dayParts.current().partOf(Instant.now(), userZone.zone()) : null;
         Map<String, String> options = new LinkedHashMap<>();
         if (today) {
             options.put(WHEN_NOW, messages.get("today.when.now"));
@@ -312,12 +314,12 @@ public class TodayController {
     private Instant eatenAt(LocalDate day, String when) {
         DayParts parts = dayParts.current();
         Optional<LocalTime> time = when == null ? Optional.empty() : day.equals(intake.today()) ? parts.at(when.strip()) : parts.start(when.strip());
-        return time.map(t -> day.atTime(t).atZone(ZoneId.systemDefault()).toInstant()).orElseGet(() -> atNoonIfPast(day));
+        return time.map(t -> day.atTime(t).atZone(userZone.zone()).toInstant()).orElseGet(() -> atNoonIfPast(day));
     }
 
     /** Un giorno passato si registra a mezzogiorno di quel giorno; oggi, adesso (nullo = adesso). */
     private Instant atNoonIfPast(LocalDate day) {
-        return day.equals(intake.today()) ? null : day.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant();
+        return day.equals(intake.today()) ? null : day.atTime(12, 0).atZone(userZone.zone()).toInstant();
     }
 
     private LocalDate parseDate(String date) {

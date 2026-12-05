@@ -19,6 +19,8 @@ import org.dual.resurrection.health.domain.HealthWorkout;
 import org.dual.resurrection.health.domain.ImportSummary;
 import org.dual.resurrection.health.domain.TrainingLoad;
 import org.dual.resurrection.health.domain.WorkoutValues;
+import org.dual.resurrection.intake.domain.Days;
+import org.dual.resurrection.intake.port.in.IUserZone;
 import org.dual.resurrection.health.port.in.IHealth;
 import org.dual.resurrection.health.port.out.IHealthExportReader;
 import org.dual.resurrection.health.port.out.IHealthStore;
@@ -31,16 +33,19 @@ public class HealthService implements IHealth {
 
     private final IHealthStore store;
     private final IHealthExportReader reader;
+    private final IUserZone zone;
     private final Clock clock;
 
     @Autowired
-    public HealthService(IHealthStore store, IHealthExportReader reader) {
-        this(store, reader, Clock.systemDefaultZone());
+    public HealthService(IHealthStore store, IHealthExportReader reader, IUserZone zone) {
+        this(store, reader, zone, Clock.systemUTC());
     }
 
-    HealthService(IHealthStore store, IHealthExportReader reader, Clock clock) {
+    /** {@code clock} dice solo QUANDO e' adesso; i giorni (e le finestre degli allenamenti) sono quelli del fuso dell'utente ({@code zone}). */
+    HealthService(IHealthStore store, IHealthExportReader reader, IUserZone zone, Clock clock) {
         this.store = store;
         this.reader = reader;
+        this.zone = zone;
         this.clock = clock;
     }
 
@@ -78,13 +83,13 @@ public class HealthService implements IHealth {
     @Override
     @Transactional(readOnly = true)
     public List<HealthWorkout> workouts(LocalDate from, LocalDate to) {
-        return store.workouts(from, to);
+        return store.workouts(Days.start(from, zone.zone()), Days.end(to, zone.zone()));
     }
 
     @Override
     @Transactional(readOnly = true)
     public DayQuality.Typical typical() {
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = LocalDate.now(clock.withZone(zone.zone()));
         // Oggi e' in corso: non entra nel riferimento.
         return DayQuality.typical(store.days(today.minusDays(60), today.minusDays(1)));
     }
@@ -101,8 +106,8 @@ public class HealthService implements IHealth {
     @Override
     @Transactional(readOnly = true)
     public TrainingLoad trainingLoad() {
-        LocalDate today = LocalDate.now(clock);
-        List<HealthWorkout> last28 = store.workouts(today.minusDays(27), today);
+        LocalDate today = LocalDate.now(clock.withZone(zone.zone()));
+        List<HealthWorkout> last28 = store.workouts(Days.start(today.minusDays(27), zone.zone()), Days.end(today, zone.zone()));
         BigDecimal acute = BigDecimal.ZERO;
         BigDecimal chronic = BigDecimal.ZERO;
         int withoutEffort = 0;
@@ -113,13 +118,13 @@ public class HealthService implements IHealth {
                 continue;
             }
             chronic = chronic.add(load);
-            if (!w.getLocalDate().isBefore(today.minusDays(6))) {
+            if (!w.dateIn(zone.zone()).isBefore(today.minusDays(6))) {
                 acute = acute.add(load);
             }
         }
         BigDecimal acuteDaily = acute.divide(BigDecimal.valueOf(7), 1, RoundingMode.HALF_UP);
         BigDecimal chronicDaily = chronic.divide(BigDecimal.valueOf(28), 1, RoundingMode.HALF_UP);
-        boolean enough = store.firstWorkoutDate().map(first -> !first.isAfter(today.minusDays(27))).orElse(false);
+        boolean enough = store.firstWorkoutAt().map(first -> !first.atZone(zone.zone()).toLocalDate().isAfter(today.minusDays(27))).orElse(false);
         BigDecimal ratio = enough && chronicDaily.signum() > 0 ? acuteDaily.divide(chronicDaily, 2, RoundingMode.HALF_UP) : null;
         return new TrainingLoad(acuteDaily, chronicDaily, ratio, enough, withoutEffort);
     }

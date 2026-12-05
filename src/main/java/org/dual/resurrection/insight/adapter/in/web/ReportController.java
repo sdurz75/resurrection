@@ -19,6 +19,7 @@ import org.dual.resurrection.intake.domain.Intake;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.WindowAnalysis;
 import org.dual.resurrection.intake.port.in.IIntakeAnalysis;
+import org.dual.resurrection.intake.port.in.IUserZone;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -43,12 +44,14 @@ public class ReportController {
     private final IGoals goals;
     private final IHealth health;
     private final Messages messages;
+    private final IUserZone userZone;
 
-    public ReportController(IIntakeAnalysis analysis, IGoals goals, IHealth health, Messages messages) {
+    public ReportController(IIntakeAnalysis analysis, IGoals goals, IHealth health, Messages messages, IUserZone userZone) {
         this.analysis = analysis;
         this.goals = goals;
         this.health = health;
         this.messages = messages;
+        this.userZone = userZone;
     }
 
     @GetMapping("/reports")
@@ -64,7 +67,7 @@ public class ReportController {
             result = analysis.lastDays(30);
         }
         var targets = goals.current();
-        EnergyBalance energy = EnergyBalance.of(result.days(), health.days(result.from(), result.to()), LocalDate.now(), health.typical());
+        EnergyBalance energy = EnergyBalance.of(result.days(), health.days(result.from(), result.to()), LocalDate.now(userZone.zone()), health.typical());
         model.addAttribute("analysis", result);
         model.addAttribute("error", error);
         model.addAttribute("fromIso", result.from().toString());
@@ -130,9 +133,10 @@ public class ReportController {
                 messages.get("dashboard.metric.protein"), messages.get("dashboard.metric.carbs"), messages.get("dashboard.metric.fat"),
                 messages.get("dashboard.metric.satfat"), messages.get("dashboard.metric.fiber"), messages.get("report.csv.source"))).append("\r\n");
         DateTimeFormatter time = DateTimeFormatter.ofPattern("HH:mm");
+        ZoneId zone = userZone.zone();
         for (Intake e : entries) {
             Nutrients n = e.nutrients();
-            out.append(String.join(sep, e.getLocalDate().toString(), e.getEatenAt().atZone(ZoneId.systemDefault()).format(time), cell(e.getFoodName(), sep),
+            out.append(String.join(sep, e.dateIn(zone).toString(), e.getEatenAt().atZone(zone).format(time), cell(e.getFoodName(), sep),
                     cell(e.getMealName() == null ? "" : e.getMealName(), sep), num(e.getQuantity(), italian), e.getUnit().symbol(), num(n.kcal(), italian),
                     num(n.protein(), italian), num(n.carbs(), italian), num(n.fat(), italian), num(n.satFat(), italian), n.fiber() == null ? "" : num(n.fiber(), italian), e.getSource().name())).append("\r\n");
         }

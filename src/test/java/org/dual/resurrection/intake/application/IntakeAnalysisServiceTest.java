@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -12,10 +16,12 @@ import java.util.List;
 import java.util.Optional;
 import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.intake.domain.DayTotals;
+import org.dual.resurrection.intake.domain.Days;
 import org.dual.resurrection.intake.domain.FoodShare;
 import org.dual.resurrection.intake.domain.Intake;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.WindowAnalysis;
+import org.dual.resurrection.intake.port.in.IUserZone;
 import org.dual.resurrection.intake.port.out.IIntakeStore;
 import org.junit.jupiter.api.Test;
 
@@ -29,12 +35,12 @@ class IntakeAnalysisServiceTest {
 
     private final IIntakeStore store = new IIntakeStore() {
         @Override
-        public List<DayTotals> totalsByDay(LocalDate from, LocalDate to) {
-            return logged.stream().filter(d -> !d.date().isBefore(from) && !d.date().isAfter(to)).toList();
+        public List<DayTotals> totalsByDay(Instant from, Instant to, ZoneId zone) {
+            return logged.stream().filter(d -> !Days.start(d.date(), zone).isBefore(from) && Days.start(d.date(), zone).isBefore(to)).toList();
         }
 
         @Override
-        public List<FoodShare> topFoods(LocalDate from, LocalDate to, int limit) {
+        public List<FoodShare> topFoods(Instant from, Instant to, int limit) {
             return List.of();
         }
 
@@ -49,8 +55,8 @@ class IntakeAnalysisServiceTest {
         }
 
         @Override
-        public List<LocalDate> loggedDaysSince(LocalDate from) {
-            return logged.stream().map(DayTotals::date).filter(d -> !d.isBefore(from)).sorted((a, b) -> b.compareTo(a)).toList();
+        public List<LocalDate> loggedDaysSince(Instant from, ZoneId zone) {
+            return logged.stream().map(DayTotals::date).filter(d -> !Days.start(d, zone).isBefore(from)).sorted((a, b) -> b.compareTo(a)).toList();
         }
 
         @Override
@@ -59,17 +65,12 @@ class IntakeAnalysisServiceTest {
         }
 
         @Override
-        public List<Intake> findByDate(LocalDate date) {
+        public List<Intake> findBetween(Instant from, Instant to) {
             return List.of();
         }
 
         @Override
-        public List<Intake> findBetween(LocalDate from, LocalDate to) {
-            return List.of();
-        }
-
-        @Override
-        public List<Intake> findByFoodBetween(long foodId, LocalDate from, LocalDate to) {
+        public List<Intake> findByFoodBetween(long foodId, Instant from, Instant to) {
             return List.of();
         }
 
@@ -91,7 +92,13 @@ class IntakeAnalysisServiceTest {
         }
     };
 
-    private final IntakeAnalysisService service = new IntakeAnalysisService(store, Clock.fixed(TODAY.atTime(15, 0).atZone(ROME).toInstant(), ROME));
+    private final IUserZone userZone = mock(IUserZone.class);
+    private final IntakeAnalysisService service;
+
+    IntakeAnalysisServiceTest() {
+        when(userZone.zone()).thenReturn(ROME);
+        service = new IntakeAnalysisService(store, userZone, Clock.fixed(TODAY.atTime(15, 0).atZone(ROME).toInstant(), ROME));
+    }
 
     private void log(LocalDate day, String kcal, String protein, String carbs, String fat, String satFat) {
         logged.add(new DayTotals(day, new Nutrients(new BigDecimal(kcal), new BigDecimal(protein), new BigDecimal(carbs), new BigDecimal(fat),
