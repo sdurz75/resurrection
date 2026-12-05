@@ -19,7 +19,7 @@ app:
     crawl:
       # Lettura di una pagina web da parte della chat (tool readWebPage): serve anche il permesso knowledge:crawl, non di base (lo assegna l'amministratore).
       enabled: true
-  # Fasce orarie delle parti del giorno (schede di Oggi, «Quando» e chat), nel fuso orario dell'utente: quello del suo browser o quello che sceglie da /day-parts (mai quello del server). `from` = dove inizia la parte; `at` = l'ora a cui si registra una parte scelta a mano
+  # Fasce orarie PREDEFINITE delle parti del giorno (schede di Oggi, «Quando» e chat), nel fuso orario dell'utente: ognuno puo' sceglierne di proprie da /day-parts, queste valgono per chi non l'ha fatto. `from` = dove inizia la parte; `at` = l'ora a cui si registra una parte scelta a mano
   # (oggi, anche non ancora arrivata) e deve stare dentro la sua fascia. La mattina arriva fino all'inizio del pranzo e comprende la notte: il suo `from` e'
   # solo l'ora a cui si registra la mattina di un giorno passato. Orari HH:mm crescenti; un valore incoerente fa fallire l'avvio.
   day-parts:

@@ -16,7 +16,9 @@ import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.food.port.in.IFoods;
 import org.dual.resurrection.goal.domain.GoalTargets;
 import org.dual.resurrection.goal.port.in.IGoals;
+import org.dual.resurrection.intake.domain.DayParts;
 import org.dual.resurrection.intake.domain.IntakeSource;
+import org.dual.resurrection.intake.port.in.IDayParts;
 import org.dual.resurrection.intake.port.in.IIntakeAnalysis;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
 import org.dual.resurrection.meal.domain.Meal;
@@ -55,6 +57,9 @@ class DiaryOwnershipTest {
     private IGoals goals;
 
     @Autowired
+    private IDayParts dayParts;
+
+    @Autowired
     private ApplicationEventPublisher events;
 
     private void actAs(String owner, boolean seesEverything) {
@@ -69,6 +74,10 @@ class DiaryOwnershipTest {
         meals.addItem(meal.getId(), food.getId(), BigDecimal.TEN);
         intake.logFood(food.getId(), new BigDecimal("100"), null, IntakeSource.UI);
         goals.save(new GoalTargets(new BigDecimal("1800"), null, null));
+        dayParts.save(new DayParts(java.util.List.of(new DayParts.Part(DayParts.MORNING, java.time.LocalTime.of(5, 0), java.time.LocalTime.of(8, 0)),
+                new DayParts.Part(DayParts.LUNCH, java.time.LocalTime.of(12, 0), java.time.LocalTime.of(13, 0)),
+                new DayParts.Part(DayParts.AFTERNOON, java.time.LocalTime.of(15, 0), java.time.LocalTime.of(17, 0)),
+                new DayParts.Part(DayParts.EVENING, java.time.LocalTime.of(19, 0), java.time.LocalTime.of(20, 0)))));
         return food;
     }
 
@@ -83,10 +92,12 @@ class DiaryOwnershipTest {
         assertThat(foods.search("", 50)).isEmpty();
         assertThat(meals.list()).isEmpty();
         assertThat(goals.current().isEmpty()).isTrue();
+        assertThat(dayParts.isCustomized()).isFalse();
 
         goals.save(new GoalTargets(new BigDecimal("2500"), null, null));
         actAs("bob", false);
         assertThat(goals.current().kcal()).isEqualByComparingTo("1800");
+        assertThat(dayParts.current().start(DayParts.LUNCH)).contains(java.time.LocalTime.of(12, 0));
     }
 
     @Test
@@ -101,6 +112,7 @@ class DiaryOwnershipTest {
         assertThat(foods.search("pera", 5)).hasSize(1);
         assertThat(meals.list()).hasSize(1);
         assertThat(goals.current().kcal()).isEqualByComparingTo("1800");
+        assertThat(dayParts.isCustomized()).isTrue();
     }
 
     @Test
@@ -117,7 +129,9 @@ class DiaryOwnershipTest {
         assertThat(meals.list()).isEmpty();
         assertThat(intake.day(intake.today())).isEmpty();
         assertThat(goals.current().isEmpty()).isTrue();
+        assertThat(dayParts.isCustomized()).isFalse();
         actAs("dario", false);
+        assertThat(dayParts.isCustomized()).isTrue();
         assertThat(foods.search("", 50)).hasSize(1);
         assertThat(intake.day(intake.today())).hasSize(1);
     }

@@ -11,6 +11,8 @@
 
 <div layout:fragment="content" class="flex max-w-xl flex-col gap-4">
     <h1 class="m-0" th:text="#{dayParts.title}">Fasce orarie</h1>
+    <p class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{dayParts.intro}">Le parti del giorno.</p>
+    <p class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{dayParts.help}">Gli orari sono quelli del tuo browser.</p>
     <p th:if="${param.saved}" role="status" class="m-0 text-success dark:text-success-dark" th:text="#{dayParts.saved}">Salvato.</p>
     <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
 
@@ -27,6 +29,33 @@
             <p class="m-0 mt-1 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{dayParts.zone.current(${effectiveZone})}">In uso: Europe/Rome.</p>
         </div>
         <div th:replace="~{fragments/core/form-actions :: row(body=~{fragments/core/button :: primary(type='submit', text=#{dayParts.zone.save}, extraClass=null, size=null)})}"></div>
+    </form>
+
+    <form th:action="@{/day-parts}" method="post" class="flex flex-col gap-4">
+        <fieldset th:each="row : ${rows}" class="m-0 flex flex-col gap-2 rounded-lg border border-line p-3 dark:border-line-dark">
+            <legend class="px-1 font-semibold" th:text="#{|today.part.${row.key}|}">Mattina</legend>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label th:for="|dp-${row.key}-from|" class="mt-0" th:text="${row.key == 'morning'} ? #{dayParts.field.pastStart} : #{dayParts.field.from}">Inizia alle</label>
+                    <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::.dp-from}, clearable=false, title=null)}">
+                        <input type="time" class="dp-from" th:id="|dp-${row.key}-from|" th:name="|${row.key}From|" th:value="${row.from}" required>
+                    </th:block>
+                </div>
+                <div>
+                    <label th:for="|dp-${row.key}-at|" class="mt-0" th:text="#{dayParts.field.at}">Si registra alle</label>
+                    <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::.dp-at}, clearable=false, title=null)}">
+                        <input type="time" class="dp-at" th:id="|dp-${row.key}-at|" th:name="|${row.key}At|" th:value="${row.at}" required>
+                    </th:block>
+                </div>
+            </div>
+            <p th:if="${row.key == 'morning'}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{dayParts.help.morning}">La mattina comprende la notte.</p>
+        </fieldset>
+        <div th:replace="~{fragments/core/form-actions :: row(body=~{fragments/core/button :: primary(type='submit', text=#{dayParts.save}, extraClass=null, size=null)})}"></div>
+    </form>
+
+    <form th:if="${customized}" th:action="@{/day-parts/reset}" method="post" class="flex flex-col gap-2">
+        <p class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{dayParts.reset.help}">Torni agli orari predefiniti.</p>
+        <div th:replace="~{fragments/core/form-actions :: row(body=~{fragments/core/button :: neutral(type='submit', text=#{dayParts.reset}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=null, size=null)})}"></div>
     </form>
 </div>
 </body>

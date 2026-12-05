@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalTime;
 import org.dual.resurrection.intake.domain.DayParts;
 import org.dual.resurrection.intake.port.in.IDayParts;
+import org.dual.resurrection.intake.port.out.IDayPartsStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -14,7 +15,8 @@ class DayPartsServiceTest {
     private static final String[] STANDARD = {"app.day-parts.morning.from=06:00", "app.day-parts.morning.at=08:00", "app.day-parts.lunch.from=11:00", "app.day-parts.lunch.at=13:00",
             "app.day-parts.afternoon.from=15:00", "app.day-parts.afternoon.at=17:00", "app.day-parts.evening.from=19:00", "app.day-parts.evening.at=20:00"};
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(DayPartsService.class);
+    private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(DayPartsService.class)
+            .withBean(IDayPartsStore.class, () -> org.mockito.Mockito.mock(IDayPartsStore.class));
 
     @Test
     void bindsTheConfiguredTimes() {
