@@ -240,10 +240,13 @@ public class TodayController {
         model.addAttribute("prevIso", day.minusDays(1).toString());
         model.addAttribute("nextIso", day.plusDays(1).toString());
         model.addAttribute("hasNext", day.isBefore(today));
-        model.addAttribute("totals", intake.totals(day));
+        var totals = intake.totals(day);
+        model.addAttribute("totals", totals);
         GoalTargets targets = goals.current();
         model.addAttribute("goalTargets", targets);
         model.addAttribute("fiberGoal", targets.fiber());
+        model.addAttribute("satFatTone", targets.satFatStanding(totals.total().satFat()).tone());
+        model.addAttribute("fiberTone", targets.fiberStanding(totals.total().fiber()).tone());
         List<org.dual.resurrection.intake.domain.Intake> whole = intake.day(day);
         // le schede laterali: una per parte del giorno, col numero di registrazioni; senza scelta si apre quella dell'ultima registrazione
         Map<String, Integer> counts = new LinkedHashMap<>();

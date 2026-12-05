@@ -23,6 +23,7 @@ Nelle medie dell'Andamento ogni valore con un obiettivo riporta l'obiettivo e lo
 - le proteine sono in linea quando raggiungono l'obiettivo;
 - i grassi sono un tetto, non un obiettivo: sono segnalati solo quando lo superano;
 - il tetto dei **grassi saturi** non si imposta: è il 10% delle calorie obiettivo (1 g = 9 kcal), per esempio 22,2 g con 2.000 kcal; senza obiettivo sulle calorie non c'è tetto.
+- nelle tessere dei totali (Oggi e Andamento) i **grassi saturi** sono in **rosso** se superano il tetto, in **giallo** dal 90% del tetto fino al tetto, in nero sotto il 90%; le **fibre** non si sforano mai: diventano **gialle** se restano sotto il 90% dell'obiettivo (25 g), altrimenti restano nere.
 
 ## Report
 

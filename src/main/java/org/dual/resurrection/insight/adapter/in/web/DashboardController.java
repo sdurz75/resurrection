@@ -257,12 +257,12 @@ public class DashboardController {
         String averageHint = avg == null ? messages.get("dashboard.tile.noData")
                 : onlyToday ? messages.get("dashboard.tile.todayOnly") : messages.get("dashboard.tile.average", a.averageDays());
         List<Tile> tiles = new ArrayList<>();
-        tiles.add(tile("dashboard.metric.kcal", avg == null ? null : avg.kcal(), g.kcal(), null, Metric.KCAL, averageHint, locale));
-        tiles.add(tile("dashboard.metric.protein", avg == null ? null : avg.protein(), g.protein(), null, Metric.PROTEIN, null, locale));
-        tiles.add(tile("dashboard.metric.carbs", avg == null ? null : avg.carbs(), g.carbs(), g.carbsMax(), Metric.CARBS, null, locale));
-        tiles.add(tile("dashboard.metric.fat", avg == null ? null : avg.fat(), g.fat(), null, Metric.FAT, null, locale));
-        tiles.add(tile("dashboard.metric.satfat", avg == null ? null : avg.satFat(), g.satFatMax(), null, Metric.SATFAT, null, locale));
-        tiles.add(tile("dashboard.metric.fiber", avg == null ? null : avg.fiber(), g.fiber(), null, Metric.FIBER, null, locale));
+        tiles.add(tile("dashboard.metric.kcal", avg == null ? null : avg.kcal(), g.kcal(), null, Metric.KCAL, averageHint, locale, g));
+        tiles.add(tile("dashboard.metric.protein", avg == null ? null : avg.protein(), g.protein(), null, Metric.PROTEIN, null, locale, g));
+        tiles.add(tile("dashboard.metric.carbs", avg == null ? null : avg.carbs(), g.carbs(), g.carbsMax(), Metric.CARBS, null, locale, g));
+        tiles.add(tile("dashboard.metric.fat", avg == null ? null : avg.fat(), g.fat(), null, Metric.FAT, null, locale, g));
+        tiles.add(tile("dashboard.metric.satfat", avg == null ? null : avg.satFat(), g.satFatMax(), null, Metric.SATFAT, null, locale, g));
+        tiles.add(tile("dashboard.metric.fiber", avg == null ? null : avg.fiber(), g.fiber(), null, Metric.FIBER, null, locale, g));
         tiles.add(new Tile(messages.get("dashboard.tile.logged"), messages.get("dashboard.tile.loggedValue", a.daysLogged(), a.days().size()),
                 messages.get("dashboard.tile.streak", streak), "default"));
         if (energy.hasData()) {
@@ -282,7 +282,7 @@ public class DashboardController {
      * Una media contro il suo obiettivo. Il colore NON e' mai l'unico segnale: l'indicazione scrive l'obiettivo e lo scarto. Kcal:
      * entro il 10% = in linea; carboidrati: obiettivo di riferimento, avviso solo oltre il tetto (75% delle kcal); proteine: almeno l'obiettivo; grassi e saturi: un tetto, oltre = avviso.
      */
-    private Tile tile(String labelKey, BigDecimal value, BigDecimal goal, BigDecimal cap, Metric metric, String fallbackHint, Locale locale) {
+    private Tile tile(String labelKey, BigDecimal value, BigDecimal goal, BigDecimal cap, Metric metric, String fallbackHint, Locale locale, GoalTargets targets) {
         String text = value == null ? "—" : Numbers.of(metric, value, locale) + (metric == Metric.KCAL ? "" : " g");
         if (value == null || goal == null) {
             return new Tile(messages.get(labelKey), text, fallbackHint, "default");
@@ -291,11 +291,16 @@ public class DashboardController {
         String hintKey;
         if (metric.isCap()) {
             boolean over = value.compareTo(goal) > 0;
-            tone = over ? "warning" : "success";
+            // grassi: avviso oltre il tetto; saturi: rosso oltre il tetto, giallo dal 90% al tetto, nero sotto
+            tone = metric == Metric.SATFAT ? targets.satFatStanding(value).tone() : over ? "warning" : "success";
             hintKey = over ? "dashboard.tile.overCap" : "dashboard.tile.underCap";
         } else if (metric == Metric.PROTEIN) {
             boolean reached = value.compareTo(goal) >= 0;
             tone = reached ? "success" : "default";
+            hintKey = "dashboard.tile.goal";
+        } else if (metric == Metric.FIBER) {
+            // le fibre non si sforano: giallo sotto il 90% dell'obiettivo, nero altrimenti
+            tone = targets.fiberStanding(value).tone();
             hintKey = "dashboard.tile.goal";
         } else if (cap != null) {
             // carboidrati: l'obiettivo e' un riferimento, il segnale scatta solo oltre il tetto
