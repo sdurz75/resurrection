@@ -8,10 +8,11 @@ La pagina **Oggi** è la prima che vedi, in due schede:
 
 - **Registra** (quella di partenza): tutto quello che serve per inserire.
   - **Da confermare**: le proposte della chat, se ce ne sono.
-  - **Cosa hai mangiato?**: scegli dal menu (puoi cercare scrivendo) e indica la quantità, poi **Registra**. La quantità accetta sia la virgola sia il punto. Il menu ha due tipi di voci:
+  - **Cosa hai mangiato?**: tocca **Scegli un cibo, una porzione o un pasto** e cerca scrivendo (sul telefono l'elenco si apre a tutto schermo, sopra la tastiera); in cima trovi quello che usi più spesso. Scelta la voce, la **Quantità** si compila da sola con l'ultima che hai registrato (1 per porzioni e pasti) e accanto compare l'unità: correggila se serve, scegli **Quando** fra le pillole e tocca **Registra**. La quantità accetta sia la virgola sia il punto. Il menu ha tre tipi di voci:
     - un **cibo a peso** («Pane (g)»): la quantità è in grammi o millilitri;
-    - una **porzione** con nome («Porzione: 1 fetta (30 g)»): la quantità è **quante porzioni** hai mangiato, e lasciandola vuota vale una. Per due fette scegli la porzione e scrivi 2: i grammi li calcola l'app e la registrazione mostra 60 g con le sue calorie.
-  - **Pasti**: i pasti usati più di recente compaiono come bottoni (fino a quattro): un tocco registra tutti i cibi del pasto. Per gli altri c'è il menu **Pasto**: lo scegli e, se vuoi, indichi **Volte** (vuoto = 1; con 2 le quantità si raddoppiano), poi **Registra**.
+    - una **porzione** con nome («Porzione: 1 fetta (30 g)»): la quantità è **quante porzioni** hai mangiato, e lasciandola vuota vale una. Per due fette scegli la porzione e scrivi 2: i grammi li calcola l'app e la registrazione mostra 60 g con le sue calorie;
+    - un **pasto** («Pasto: Pranzo tipo»): la quantità è **quante volte** (vuoto = 1; con 2 le quantità si raddoppiano).
+  - **Pasti** e **Cibi frequenti**: i pasti usati più di recente compaiono come bottoni (fino a quattro), e un tocco registra tutti i cibi del pasto; un cibo frequente invece compila il modulo con la sua ultima quantità e ti porta sulla quantità, per correggerla e confermare.
   - Una riga di riscontro con le calorie del giorno e, sotto, l'**elenco delle registrazioni** del giorno, ognuna con l'ora e **Elimina**: se sbagli, correggi subito senza cambiare scheda.
 - **Riepilogo**: i **totali** del giorno (calorie, proteine, carboidrati, grassi, grassi saturi, fibre), ognuno con il suo traguardo se hai indicato le calorie o gli obiettivi: il **tetto** per calorie, grassi e grassi saturi, l'**obiettivo** per proteine, carboidrati e fibre (vedi [Andamento, obiettivi e report](07-andamento-obiettivi-report.md)). Sotto, lo stesso elenco delle registrazioni, con l'ora di ciascuna.
 

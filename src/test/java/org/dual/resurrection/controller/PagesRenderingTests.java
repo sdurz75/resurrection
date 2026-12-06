@@ -244,7 +244,41 @@ class PagesRenderingTests {
         mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", String.valueOf(pasta.getId())).param("quantity", "80")).andExpect(status().isOk());
 
         assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString())
-                .contains("Cibi frequenti", "Pasta · 80 g", "pines-select:sync", "data-quantity=\"80\"");
+                .contains("Cibi frequenti", "Pasta · 80 g", "data-quantity=\"80\"");
+    }
+
+    /**
+     * Il modulo «Registra» pensato per il telefono: si parte da «Scegli...» (disabilitata, non si registra niente per sbaglio), i cibi usati di recente
+     * stanno in testa alla selezione e ogni voce porta l'unita' e la quantita' proposta; il momento e' a pillole, con lo stesso id per le scorciatoie dei pasti.
+     */
+    @Test
+    @Transactional
+    void theEntryFormProposesUnitAndLastQuantityWithRecentFoodsFirst() throws Exception {
+        Food acqua = foods.save(new FoodDraft(null, "Acqua", FoodUnit.ML, new Nutrients(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO), FoodSource.MANUAL, null));
+        Food pasta = foods.save(new FoodDraft(null, "Pasta", FoodUnit.G, new Nutrients(new BigDecimal("350"), BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE,
+                BigDecimal.ONE), FoodSource.MANUAL, null));
+        var fetta = foods.savePortion(null, pasta.getId(), "1 piatto", new BigDecimal("90"));
+        mockMvc.perform(post("/intake").header("HX-Request", "true").param("food", String.valueOf(pasta.getId())).param("quantity", "85")).andExpect(status().isOk());
+
+        String page = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(page).containsPattern("<option value=\"\" disabled selected>Scegli un cibo, una porzione o un pasto</option>");
+        // la pasta (registrata) viene prima dell'acqua, anche se per nome sarebbe dopo
+        assertThat(page.indexOf("value=\"" + pasta.getId() + "\"")).isLessThan(page.indexOf("value=\"" + acqua.getId() + "\""));
+        assertThat(page).containsPattern("value=\"" + pasta.getId() + "\" data-unit=\"g\" data-last=\"85\"")
+                .contains("value=\"" + acqua.getId() + "\" data-unit=\"ml\">Acqua (ml)")
+                .containsPattern("value=\"p" + fetta.getId() + "\" data-unit=\"porzioni\" data-last=\"1\"");
+        assertThat(page).contains("x-data=\"chipSelect\"", "id=\"intake-when\"");
+    }
+
+    @Test
+    @Transactional
+    void loggingWithoutChoosingAFoodAsksForOne() throws Exception {
+        String fragment = mockMvc.perform(post("/intake").header("HX-Request", "true").param("quantity", ""))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(fragment).contains("Scegli un cibo dell&#39;anagrafica");
     }
 
     @Test

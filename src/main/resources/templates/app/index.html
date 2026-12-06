@@ -32,39 +32,56 @@
 
     <th:block th:replace="~{fragments/core/card :: section(title=#{today.add.title}, body=~{::#today-add-body}, href=null, linkText=null)}">
         <div id="today-add-body">
-            <p th:if="${#maps.isEmpty(foodOptions)}" class="m-0 text-ink-muted dark:text-ink-muted-dark">
+            <p th:if="${#lists.isEmpty(foodChoices)}" class="m-0 text-ink-muted dark:text-ink-muted-dark">
                 <span th:text="#{today.add.noFoods}">Non hai ancora cibi.</span>
                 <a th:href="@{/crud/food-list}" th:text="#{today.add.createFood}">Crea il primo cibo</a>
             </p>
-            <form th:unless="${#maps.isEmpty(foodOptions)}" th:action="@{/intake}" method="post" th:hx-post="@{/intake}" hx-target="#today-day" hx-swap="outerHTML"
-                  hx-on::after-request="this.querySelector('[name=quantity]').value = ''" class="flex flex-wrap items-end gap-3">
+            <!--
+              Pensato per il telefono: la select del cibo da sola in cima (con la ricerca, sotto md si apre a foglio sopra la tastiera), poi quantita' e momento.
+              Scegliendo una voce la quantita' si compila con la proposta della voce (data-last: l'ultima registrata, 1 per porzioni e pasti) e accanto compare
+              la sua unita' (data-unit). Il cursore resta sulla select: la scelta riporta li' il fuoco e la tastiera si apre solo toccando la quantita'.
+              Dopo l'invio il modulo torna vuoto (la voce iniziale «Scegli...» e' disabilitata: non si registra niente per sbaglio).
+            -->
+            <form th:unless="${#lists.isEmpty(foodChoices)}" th:action="@{/intake}" method="post" th:hx-post="@{/intake}" hx-target="#today-day" hx-swap="outerHTML"
+                  x-data="{ unit: '', pick(select) { const o = select.selectedOptions[0]; this.unit = o ? (o.dataset.unit || '') : ''; const q = document.getElementById('intake-quantity'); q.value = o ? (o.dataset.last || '') : ''; q.dispatchEvent(new Event('clear-field:sync')); } }"
+                  x-on:change="if ($event.target.id === 'intake-food') pick($event.target)"
+                  hx-on::after-request="const s = this.querySelector('#intake-food'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true }))"
+                  class="flex flex-col gap-4">
                 <input type="hidden" name="date" th:value="${dateIso}">
                 <input type="hidden" name="tab" value="registra">
-                <div class="min-w-48 flex-1">
+                <div>
                     <label for="intake-food" class="mt-0" th:text="#{today.add.food}">Cibo</label>
                     <div class="relative" x-data="pinesSelect" x-bind="root" data-searchable>
-                        <select id="intake-food" name="food" class="sr-only" tabindex="-1" aria-hidden="true" required>
-                            <option th:each="option : ${foodOptions}" th:value="${option.key}" th:text="${option.value}">Cibo</option>
+                        <select id="intake-food" name="food" class="sr-only" tabindex="-1" aria-hidden="true">
+                            <option value="" disabled selected th:text="#{today.add.pick}">Scegli...</option>
+                            <option th:each="choice : ${foodChoices}" th:value="${choice.value}" th:data-unit="${choice.unit}" th:data-last="${choice.last}" th:text="${choice.label}">Cibo</option>
                         </select>
                         <div th:replace="~{fragments/core/select :: ui}"></div>
                     </div>
                 </div>
-                <div class="w-40">
-                    <label for="intake-quantity" class="mt-0" th:text="#{today.add.quantity}">Quantità</label>
-                    <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#intake-quantity}, clearable=true, title=null)}">
-                        <input type="text" inputmode="decimal" id="intake-quantity" name="quantity" autocomplete="off">
-                    </th:block>
-                </div>
-                <div class="w-40">
-                    <label for="intake-when" class="mt-0" th:text="#{today.when.label}">Quando</label>
-                    <div class="relative" x-data="pinesSelect" x-bind="root">
-                        <select id="intake-when" name="when" class="sr-only" tabindex="-1" aria-hidden="true">
-                            <option th:each="option : ${whenOptions}" th:value="${option.key}" th:selected="${option.key == whenDefault}" th:text="${option.value}">Adesso</option>
-                        </select>
-                        <div th:replace="~{fragments/core/select :: ui}"></div>
+                <div class="flex flex-col gap-4 md:flex-row md:items-start">
+                    <div class="md:w-56 md:shrink-0">
+                        <label for="intake-quantity" class="mt-0" th:text="#{today.add.quantity}">Quantità</label>
+                        <div class="flex items-center gap-2">
+                            <div class="min-w-0 flex-1">
+                                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#intake-quantity}, clearable=true, title=null)}">
+                                    <input type="text" inputmode="decimal" id="intake-quantity" name="quantity" autocomplete="off">
+                                </th:block>
+                            </div>
+                            <span class="w-16 shrink-0 text-ink-muted dark:text-ink-muted-dark" x-text="unit" aria-live="polite"></span>
+                        </div>
+                    </div>
+                    <div class="min-w-0 md:flex-1">
+                        <label for="intake-when" class="mt-0" th:text="#{today.when.label}">Quando</label>
+                        <div x-data="chipSelect" x-bind="root">
+                            <select id="intake-when" name="when" class="sr-only" tabindex="-1" aria-hidden="true">
+                                <option th:each="option : ${whenOptions}" th:value="${option.key}" th:selected="${option.key == whenDefault}" th:text="${option.value}">Adesso</option>
+                            </select>
+                            <div th:replace="~{fragments/core/chip-select :: ui}"></div>
+                        </div>
                     </div>
                 </div>
-                <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)}">Aggiungi</button>
+                <div th:replace="~{fragments/core/form-actions :: row(body=~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)})}"></div>
             </form>
             <!-- Scorciatoie a un tocco: pasti e cibi in due gruppi con la loro etichetta, divisi da una linea. -->
             <!-- Una tinta per bottone, in sequenza (al massimo 6 per gruppo: nessuna si ripete dentro un gruppo; fra pasti e cibi si ripetono). -->
@@ -84,7 +101,7 @@
                         <!-- Il tocco non registra: compila la selezione e la quantita' dell'ultima volta e porta il cursore sulla quantita' (per correggerla e confermare). -->
                         <th:block th:each="f, st : ${recentFoods}" th:with="tint=${tints[st.index % 6]}">
                             <span class="contents" x-data th:data-food="${f.id}" th:data-quantity="${f.quantity}"
-                                  x-on:click="const s = document.getElementById('intake-food'); s.value = $el.dataset.food; s.dispatchEvent(new Event('pines-select:sync')); const q = document.getElementById('intake-quantity'); q.value = $el.dataset.quantity; q.dispatchEvent(new Event('clear-field:sync')); q.focus(); q.select()">
+                                  x-on:click="const s = document.getElementById('intake-food'); s.value = $el.dataset.food; s.dispatchEvent(new Event('change', { bubbles: true })); const q = document.getElementById('intake-quantity'); q.value = $el.dataset.quantity; q.dispatchEvent(new Event('clear-field:sync')); q.focus(); q.select()">
                                 <button th:replace="~{fragments/core/button :: neutral(type='button', text=${f.label}, hxGet=null, hxPost=null, hxTarget=null, hxSwap=null, extraClass=${tint}, size='sm')}">Cibo</button>
                             </span>
                         </th:block>
