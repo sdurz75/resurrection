@@ -66,7 +66,6 @@
                 </div>
                 <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)}">Aggiungi</button>
             </form>
-            <p class="m-0 mt-3 text-caption text-ink-muted dark:text-ink-muted-dark"><a th:href="@{/day-parts}" th:text="#{today.dayParts.link}">Fasce orarie</a></p>
             <!-- Scorciatoie a un tocco: pasti e cibi in due gruppi con la loro etichetta, divisi da una linea. -->
             <!-- Una tinta per bottone, in sequenza (al massimo 6 per gruppo: nessuna si ripete dentro un gruppo; fra pasti e cibi si ripetono). -->
             <div th:if="${!#maps.isEmpty(recentMeals) or !#lists.isEmpty(recentFoods)}" th:with="tints=${ {'!bg-tint-violet/10 dark:!bg-tint-violet-dark/15 !border-tint-violet/40 dark:!border-tint-violet-dark/40', '!bg-tint-teal/10 dark:!bg-tint-teal-dark/15 !border-tint-teal/40 dark:!border-tint-teal-dark/40', '!bg-tint-orange/10 dark:!bg-tint-orange-dark/15 !border-tint-orange/40 dark:!border-tint-orange-dark/40', '!bg-tint-rose/10 dark:!bg-tint-rose-dark/15 !border-tint-rose/40 dark:!border-tint-rose-dark/40', '!bg-tint-sky/10 dark:!bg-tint-sky-dark/15 !border-tint-sky/40 dark:!border-tint-sky-dark/40', '!bg-tint-olive/10 dark:!bg-tint-olive-dark/15 !border-tint-olive/40 dark:!border-tint-olive-dark/40'} }" class="mt-4 flex flex-col divide-y border-t border-line pt-3 dark:border-line-dark divide-line dark:divide-line-dark">

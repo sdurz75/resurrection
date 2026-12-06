@@ -22,6 +22,12 @@ class TrackerLayout implements ILayoutContributor {
         return List.of("fragments/app/browser-zone :: script");
     }
 
+    /** «Fasce orarie e fuso» nel menu Gestione (gruppo Configurazione). */
+    @Override
+    public List<NavEntry> manageMenu() {
+        return access.can("tracker:use") ? List.of(new NavEntry("/day-parts", "header.nav.dayParts")) : List.of();
+    }
+
     @Override
     public List<BottomNavEntry> bottomNav(HttpServletRequest request) {
         List<BottomNavEntry> entries = new java.util.ArrayList<>();
