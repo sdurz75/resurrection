@@ -11,6 +11,11 @@ spring:
       # Niente ricerca semantica (decisione del 2026-11-26): nessun modello di embedding, nessuna chiamata remota per indicizzare.
       embedding: none
 
+# Ricerca web della chat (Tavily, chiave HX_AI_TAVILY_API_KEY nel .env): risultati dall'Italia e in italiano, per cibi e prodotti venduti qui.
+tavily:
+  country: italy
+  language: it
+
 app:
   # Ricerca semantica (/search) spenta: per poche centinaia di cibi basta la ricerca tollerante in Postgres (pg_trgm + unaccent, vedi FoodRepository).
   search:
