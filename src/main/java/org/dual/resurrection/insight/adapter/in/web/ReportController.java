@@ -45,8 +45,10 @@ public class ReportController {
     private final IHealth health;
     private final Messages messages;
     private final IUserZone userZone;
+    private final WatchCorrectionView watchView;
 
-    public ReportController(IIntakeAnalysis analysis, IGoals goals, IHealth health, Messages messages, IUserZone userZone) {
+    public ReportController(IIntakeAnalysis analysis, IGoals goals, IHealth health, Messages messages, IUserZone userZone, WatchCorrectionView watchView) {
+        this.watchView = watchView;
         this.analysis = analysis;
         this.goals = goals;
         this.health = health;
@@ -55,7 +57,8 @@ public class ReportController {
     }
 
     @GetMapping("/reports")
-    public String report(@RequestParam(required = false) String from, @RequestParam(required = false) String to, Model model) {
+    public String report(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
+                         @RequestParam(required = false) String watch, Model model) {
         Locale locale = LocaleContextHolder.getLocale();
         WindowAnalysis result;
         String error = null;
@@ -67,8 +70,11 @@ public class ReportController {
             result = analysis.lastDays(30);
         }
         var targets = goals.current();
-        EnergyBalance energy = EnergyBalance.of(result.days(), health.days(result.from(), result.to()), LocalDate.now(userZone.zone()), health.typical());
+        WatchCorrectionView.Resolved watchCorrection = watchView.resolve(watch, result.from(), result.to(), locale);
+        EnergyBalance energy = EnergyBalance.of(result.days(), health.days(result.from(), result.to()), LocalDate.now(userZone.zone()), health.typical(),
+                watchCorrection.correction());
         model.addAttribute("analysis", result);
+        model.addAttribute("watch", watchCorrection.toggle());
         model.addAttribute("error", error);
         model.addAttribute("fromIso", result.from().toString());
         model.addAttribute("toIso", result.to().toString());
@@ -79,7 +85,7 @@ public class ReportController {
                 line(Metric.CARBS, avg, targets.carbs(), locale), line(Metric.FAT, avg, targets.fat(), locale),
                 line(Metric.SATFAT, avg, targets.satFatMax(), locale), line(Metric.FIBER, avg, targets.fiber(), locale)));
         model.addAttribute("energyLines", energy.hasData() ? List.of(
-                new SummaryLine(messages.get("dashboard.metric.burned"), Numbers.kcal(energy.averageExpenditure(), locale) + " kcal",
+                new SummaryLine(messages.get(watchCorrection.toggle().corrected() ? "watch.metric.burnedCorrected" : "dashboard.metric.burned"), Numbers.kcal(energy.averageExpenditure(), locale) + " kcal",
                         messages.get("dashboard.tile.burnedHint", energy.expenditureDays())),
                 new SummaryLine(messages.get("dashboard.metric.balance"), DashboardController.signed(energy.averageBalance(), locale) + " kcal",
                         messages.get("dashboard.tile.balanceHint", energy.balanceDays()))) : List.of());

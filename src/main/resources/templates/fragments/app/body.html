@@ -2,20 +2,24 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<!-- Il corpo della pagina «Corpo» (pagina intera e risposta htmx dei chip). Variabili: window, windows, metric, kcalParam, kcalLinks, showIntake, kcalModes, hasBurned, cardios, cards, cardio, weekly, hasKcal, hasData. -->
+<!-- Il corpo della pagina «Corpo» (pagina intera e risposta htmx dei chip). Variabili: window, windows, metric, kcalParam, kcalLinks, showIntake, kcalModes, hasBurned, cardios, cards, cardio, weekly, hasKcal, hasData, watch (toggle «dati dellorologio / corretti», ripetuto in ogni link). -->
 <div th:fragment="panel" id="body-panel" class="flex flex-col gap-4">
     <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         <th:block th:each="w : ${windows}">
-            <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${w.key},metric=${metric},kcal=${kcalParam})}, text=${w.label}, selected=${w.selected}, hxTarget='#body')}">90 giorni</a>
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${w.key},metric=${metric},kcal=${kcalParam},watch=${watch.param})}, text=${w.label}, selected=${w.selected}, hxTarget='#body')}">90 giorni</a>
         </th:block>
     </div>
 
     <!-- Voci includibili/escludibili ognuna da sola: apporto e consumo, sovrapposti a peso, giro vita e bilancio (che si vedono sempre). -->
     <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         <th:block th:each="k : ${kcalModes}">
-            <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${window},metric=${metric},kcal=${kcalLinks.get(k.key)})}, text=${k.label}, selected=${k.selected}, hxTarget='#body')}">Apporto e consumo</a>
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${window},metric=${metric},kcal=${kcalLinks.get(k.key)},watch=${watch.param})}, text=${k.label}, selected=${k.selected}, hxTarget='#body')}">Apporto e consumo</a>
         </th:block>
     </div>
+
+    <th:block th:if="${hasData}">
+        <div th:replace="~{fragments/app/watch-toggle :: toggle(toggle=${watch}, rawHref=@{/body(days=${window},metric=${metric},kcal=${kcalParam},watch='raw')}, correctedHref=@{/body(days=${window},metric=${metric},kcal=${kcalParam},watch='corrected')}, hxTarget='#body')}"></div>
+    </th:block>
 
     <p th:unless="${hasData}" class="m-0 text-ink-muted dark:text-ink-muted-dark">
         <span th:text="#{body.noData}">Nessun dato di salute nel periodo.</span>
@@ -35,11 +39,30 @@
         </div>
     </th:block>
 
+    <!-- La calibrazione del consumo dell'orologio con il peso (WatchCalibration): la stima piu' recente spiegata e il fattore nel tempo. -->
+    <th:block th:if="${hasData}">
+    <th:block th:replace="~{fragments/core/card :: section(title=#{watch.card.title}, body=~{::#body-calibration}, href=null, linkText=null)}">
+        <div id="body-calibration" class="flex flex-col gap-3">
+            <p class="m-0 font-semibold" th:text="${calibration.headline}">Fattore 0,87 (−13%).</p>
+            <ul th:unless="${#lists.isEmpty(calibration.lines)}" class="m-0 flex list-none flex-col gap-1 p-0 text-small">
+                <li th:each="l : ${calibration.lines}" th:text="${l}">6 settimane.</li>
+            </ul>
+            <th:block th:if="${calibration.hasChart}">
+                <div th:replace="~{fragments/app/chart :: chart(id='body-chart-calibration', spec=${calibration.chart}, desc=${calibration.desc}, list=false)}"></div>
+            </th:block>
+            <p class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{watch.card.caveat}">Watch + diario.</p>
+            <p class="m-0 text-caption">
+                <a th:href="|@{/manual/salute-apple-health}#correzione-del-watch|" th:text="#{watch.card.howto}">Come funziona</a>
+            </p>
+        </div>
+    </th:block>
+    </th:block>
+
     <th:block th:replace="~{fragments/core/card :: section(title=#{body.cardio.title}, body=~{::#body-cardio}, href=null, linkText=null)}">
         <div id="body-cardio" class="flex flex-col gap-3">
             <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 <th:block th:each="m : ${cardios}">
-                    <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${window},metric=${m.key},kcal=${kcalParam})}, text=${m.label}, selected=${m.selected}, hxTarget='#body')}">FC a riposo</a>
+                    <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${window},metric=${m.key},kcal=${kcalParam},watch=${watch.param})}, text=${m.label}, selected=${m.selected}, hxTarget='#body')}">FC a riposo</a>
                 </th:block>
             </div>
             <div th:replace="~{fragments/app/overlay-chart :: overlay(card=${cardio}, id='body-chart-cardio')}"></div>

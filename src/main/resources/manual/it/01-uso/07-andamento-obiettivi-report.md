@@ -10,6 +10,7 @@ La pagina **Andamento** mostra com'è andata in un periodo: **Questa settimana**
 - **Da dove vengono le calorie**: la quota di proteine, carboidrati e grassi. È una stima (4 kcal per grammo di proteine e carboidrati, 9 per i grassi) e può differire di poco dalle calorie delle etichette.
 - **Cibi con più calorie** nel periodo.
 - **Consumate** e **Bilancio**, se hai importato i dati di Apple Health: vedi [Salute e Apple Health](../01-uso/09-salute-apple-health.md). Nel grafico, il bilancio ha le barre sopra (surplus) o sotto (deficit) la linea dello zero.
+- **Consumo: Dati dell'orologio / Corretti**: il consumo com'è registrato dall'orologio, o corretto con l'andamento del peso; la scelta vale anche per Corpo, Carico di allenamento e Report. Vedi [Correzione del watch](../01-uso/09-salute-apple-health.md#correzione-del-watch).
 
 ## Obiettivi
 
@@ -27,7 +28,7 @@ Nelle medie dell'Andamento ogni valore con un obiettivo riporta l'obiettivo e lo
 
 ## Report
 
-Il **Report** riassume un periodo (di partenza gli ultimi 30 giorni): medie contro obiettivi, ripartizione delle calorie, tabella giorno per giorno e cibi con più calorie. Per averlo in PDF usa **Stampa** del browser e scegli **Salva come PDF**: i comandi della pagina non vengono stampati.
+Il **Report** riassume un periodo (di partenza gli ultimi 30 giorni): medie contro obiettivi, ripartizione delle calorie, tabella giorno per giorno e cibi con più calorie. Consumo e bilancio seguono la scelta **Dati dell'orologio / Corretti**; nella stampa resta scritto quale fattore è stato applicato. Per averlo in PDF usa **Stampa** del browser e scegli **Salva come PDF**: i comandi della pagina non vengono stampati.
 
 **Scarica CSV** esporta tutte le registrazioni del periodo, una per riga, con data, ora, cibo, pasto, quantità e valori. In italiano il file usa il punto e virgola come separatore e la virgola nei decimali, come se lo aspetta Excel in italiano.
 

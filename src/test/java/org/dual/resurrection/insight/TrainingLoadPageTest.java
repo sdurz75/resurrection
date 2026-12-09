@@ -62,7 +62,7 @@ class TrainingLoadPageTest {
 
         assertThat(page).contains("id=\"load\"", "hx-push-url=\"true\"", "Carico per giorno", "Media giornaliera a 7 e 28 giorni", "id=\"load-chart-0\"", "id=\"load-chart-1\"",
                 "Tutti", "Corsa", "Yoga", "3 allenamenti, carico totale", "\"id\":\"burned\"", "\"dashed\":true", "\"right\":{", "Consumo medio del periodo",
-                "role=\"tab\"", "href=\"/training-load?days=90&amp;type=Corsa\"");
+                "role=\"tab\"", "href=\"/training-load?days=90&amp;type=Corsa&amp;watch=corrected\"");
         assertThat(page.split("<hexa-chart", -1).length - 1).isEqualTo(2);
     }
 

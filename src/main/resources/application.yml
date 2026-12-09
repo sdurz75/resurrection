@@ -27,6 +27,19 @@ app:
     lunch: {from: "11:00", at: "13:00"}
     afternoon: {from: "15:00", at: "17:00"}
     evening: {from: "19:00", at: "20:00"}
+  # Calibrazione del consumo dell'orologio con il peso (WatchCalibration, manuale «Salute e Apple Health»). Soglie, non parametri di deploy: una chiave
+  # assente vale il default di CalibrationParams. window-days = finestra di stima; kcal-per-kg = energia di un kg di peso; min-* = dati minimi per una stima;
+  # prior-sd = quanto una stima incerta viene avvicinata a 1; min-factor/max-factor = fattori plausibili (fuori = nessuna stima).
+  watch-calibration:
+    window-days: 42
+    kcal-per-kg: 7700
+    min-weight-span-days: 28
+    min-weigh-ins: 12
+    min-paired-days: 20
+    min-paired-share: 0.5
+    prior-sd: 0.15
+    min-factor: 0.70
+    max-factor: 1.30
   layout:
     # Navigazione: top (barra in alto; su mobile la barra in basso e il menu account, se l'app dichiara voci con ILayoutContributor#bottomNav) oppure sidebar
     # (menu laterale, selettore tema in fondo: NIENTE barra in basso su mobile).

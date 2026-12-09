@@ -71,7 +71,7 @@ class BodyPageTest {
         String page = mockMvc.perform(get("/body")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(page).contains("id=\"body\"", "Peso (kg)", "Giro vita (cm)", "da 82,4 a 81,6 kg (−0,8)", "da 91 a 90 cm", "apporto (kcal)", "Cuore e respiro",
-                "FC a riposo", "<hexa-chart", "\"dashed\":true", "href=\"/body?days=30&amp;metric=resting&amp;kcal=intake,burned\"",
+                "FC a riposo", "<hexa-chart", "\"dashed\":true", "href=\"/body?days=30&amp;metric=resting&amp;kcal=intake,burned&amp;watch=corrected\"",
                 "role=\"tab\"", "Nutrizione", "href=\"/trends\"");
     }
 

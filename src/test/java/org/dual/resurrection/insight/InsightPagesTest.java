@@ -92,7 +92,7 @@ class InsightPagesTest {
         assertThat(fragment).startsWith("<div id=\"dashboard-body\"").doesNotContain("<html");
         assertThat(fragment).contains("Grassi saturi per giorno (g)", "tetto 22,2 g", "\"reference\":{\"value\":", "obiettivo 2.000", "aria-current=\"page\"");
         // i chip del nutriente tengono la finestra di 30 giorni come tale, non come date fisse
-        assertThat(fragment).contains("href=\"/trends?days=30&amp;metric=kcal&amp;grain=day\"");
+        assertThat(fragment).contains("href=\"/trends?days=30&amp;metric=kcal&amp;grain=day&amp;watch=corrected\"");
         // la progressione: tre serie (kcal, proteine, saturi), la media dei precedenti tratteggiata e i tre passi giorno/settimana/mese
         assertThat(fragment).contains("Progressione rispetto ai periodi precedenti", "Media dei precedenti", "\"dashed\":true",
                 "grain=week", "grain=month");
@@ -108,7 +108,7 @@ class InsightPagesTest {
         String fragment = mockMvc.perform(get("/trends").param("days", "week").header("HX-Request", "true").header("HX-Target", "dashboard"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(fragment).contains("Questa settimana", "0 su 1", "href=\"/trends?days=week&amp;metric=fiber&amp;grain=day\"");
+        assertThat(fragment).contains("Questa settimana", "0 su 1", "href=\"/trends?days=week&amp;metric=fiber&amp;grain=day&amp;watch=corrected\"");
         // dal giorno prima la settimana contiene anche ieri
         weekStart.configure(today.minusDays(1).getDayOfWeek());
         assertThat(mockMvc.perform(get("/trends").param("days", "week")).andReturn().getResponse().getContentAsString()).contains("1 su 2");

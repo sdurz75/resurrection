@@ -55,8 +55,11 @@ public class DashboardController {
     private final Messages messages;
     private final IUserZone userZone;
     private final IWeekStart weekStart;
+    private final WatchCorrectionView watchView;
 
-    public DashboardController(IIntakeAnalysis analysis, IGoals goals, IHealth health, Messages messages, IUserZone userZone, IWeekStart weekStart) {
+    public DashboardController(IIntakeAnalysis analysis, IGoals goals, IHealth health, Messages messages, IUserZone userZone, IWeekStart weekStart,
+                               WatchCorrectionView watchView) {
+        this.watchView = watchView;
         this.analysis = analysis;
         this.goals = goals;
         this.health = health;
@@ -89,7 +92,8 @@ public class DashboardController {
 
     @GetMapping("/trends")
     public String dashboard(@RequestParam(required = false) String days, @RequestParam(required = false) String from,
-                            @RequestParam(required = false) String to, @RequestParam(required = false) String metric, @RequestParam(required = false) String grain, Model model,
+                            @RequestParam(required = false) String to, @RequestParam(required = false) String metric, @RequestParam(required = false) String grain,
+                            @RequestParam(required = false) String watch, Model model,
                             @RequestHeader(value = "HX-Target", required = false) String htmxTarget) {
         Locale locale = LocaleContextHolder.getLocale();
         String error = null;
@@ -108,7 +112,9 @@ public class DashboardController {
             result = window(window);
         }
         GoalTargets targets = goals.current();
-        EnergyBalance energy = EnergyBalance.of(result.days(), health.days(result.from(), result.to()), LocalDate.now(userZone.zone()), health.typical());
+        WatchCorrectionView.Resolved watchCorrection = watchView.resolve(watch, result.from(), result.to(), locale);
+        EnergyBalance energy = EnergyBalance.of(result.days(), health.days(result.from(), result.to()), LocalDate.now(userZone.zone()), health.typical(),
+                watchCorrection.correction());
         Metric selected = Metric.parse(metric);
         if (selected.fromHealth() && !energy.hasData()) {
             selected = Metric.KCAL;
@@ -123,9 +129,10 @@ public class DashboardController {
         model.addAttribute("metric", selected.key());
         model.addAttribute("windows", windows(window));
         model.addAttribute("metrics", metrics(selected, energy.hasData()));
-        model.addAttribute("tiles", tiles(result, targets, analysis.currentStreak(), energy, locale));
+        model.addAttribute("tiles", tiles(result, targets, analysis.currentStreak(), energy, watchCorrection.toggle().corrected(), locale));
         model.addAttribute("chart", chart(result, selected, targets, energy, locale));
         model.addAttribute("hasHealth", energy.hasData());
+        model.addAttribute("watch", watchCorrection.toggle());
         model.addAttribute("chartTitle", messages.get("dashboard.chart.title", messages.get(selected.labelKey()), selected.unit()));
         model.addAttribute("chartDesc", chartDesc(result, selected, targets, energy, locale));
         model.addAttribute("rows", rows(result, energy, locale));
@@ -273,7 +280,7 @@ public class DashboardController {
         return out;
     }
 
-    private List<Tile> tiles(WindowAnalysis a, GoalTargets g, int streak, EnergyBalance energy, Locale locale) {
+    private List<Tile> tiles(WindowAnalysis a, GoalTargets g, int streak, EnergyBalance energy, boolean corrected, Locale locale) {
         Nutrients avg = a.average();
         // «solo oggi» quando l'unico giorno registrato e' oggi, ancora in corso (allora la media e' oggi stesso)
         boolean onlyToday = a.todayPartial() && a.daysLogged() == 1 && a.days().get(a.days().size() - 1).entries() > 0;
@@ -291,7 +298,7 @@ public class DashboardController {
         if (energy.hasData()) {
             // Nessun tono: deficit e surplus sono un numero, non un giudizio.
             String excluded = energy.excludedDays() == 0 ? "" : " · " + messages.get("dashboard.tile.excluded", energy.excludedDays());
-            tiles.add(new Tile(messages.get("dashboard.metric.burned"), Numbers.kcal(energy.averageExpenditure(), locale),
+            tiles.add(new Tile(messages.get(corrected ? "watch.metric.burnedCorrected" : "dashboard.metric.burned"), Numbers.kcal(energy.averageExpenditure(), locale),
                     (energy.averageExpenditure() == null ? messages.get("dashboard.tile.noCountedDays")
                             : messages.get("dashboard.tile.burnedHint", energy.expenditureDays())) + excluded, "default"));
             tiles.add(new Tile(messages.get("dashboard.metric.balance"), signed(energy.averageBalance(), locale),

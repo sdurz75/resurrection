@@ -47,8 +47,10 @@ public class TrainingLoadController {
     private final IHealth health;
     private final Messages messages;
     private final IUserZone userZone;
+    private final WatchCorrectionView watchView;
 
-    public TrainingLoadController(IHealth health, Messages messages, IUserZone userZone) {
+    public TrainingLoadController(IHealth health, Messages messages, IUserZone userZone, WatchCorrectionView watchView) {
+        this.watchView = watchView;
         this.health = health;
         this.messages = messages;
         this.userZone = userZone;
@@ -62,7 +64,8 @@ public class TrainingLoadController {
     }
 
     @GetMapping("/training-load")
-    public String page(@RequestParam(required = false) Integer days, @RequestParam(required = false) String type, Model model,
+    public String page(@RequestParam(required = false) Integer days, @RequestParam(required = false) String type,
+                       @RequestParam(required = false) String watch, Model model,
                        @RequestHeader(value = "HX-Target", required = false) String htmxTarget) {
         Locale locale = LocaleContextHolder.getLocale();
         int window = days != null && WINDOWS.contains(days) ? days : 90;
@@ -85,7 +88,8 @@ public class TrainingLoadController {
 
         // il consumo medio del periodo: non dipende dal tipo scelto, resta sempre sul grafico
         List<HealthDay> healthDays = health.days(from, today);
-        EnergyBalance energy = EnergyBalance.of(List.of(), healthDays, today, health.typical());
+        WatchCorrectionView.Resolved watchCorrection = watchView.resolve(watch, from, today, locale);
+        EnergyBalance energy = EnergyBalance.of(List.of(), healthDays, today, health.typical(), watchCorrection.correction());
         BigDecimal burned = energy.averageExpenditure();
         int burnedDays = energy.expenditureDays();
 
@@ -132,6 +136,8 @@ public class TrainingLoadController {
 
         TrainingLoad load = health.trainingLoad();
         model.addAttribute("window", window);
+        model.addAttribute("watch", watchCorrection.toggle());
+        model.addAttribute("hasBurned", burned != null);
         model.addAttribute("type", selected);
         model.addAttribute("windows", windows);
         model.addAttribute("types", types);

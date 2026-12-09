@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Il toggle «Dati dell'orologio / Corretti» di grafici e report (WatchCorrectionView.Toggle). toggle = il record; rawHref e correctedHref = la STESSA pagina con
+  watch=raw / watch=corrected e tutti gli altri parametri (gia' risolti con @{...} dal chiamante); hxTarget = bersaglio htmx dei chip (null = navigazione normale).
+  Senza una stima il chip «Corretti» non e' un link e il motivo e' scritto sotto; con la correzione applicata, sotto c'e' il fattore usato.
+-->
+<div th:fragment="toggle(toggle, rawHref, correctedHref, hxTarget)" class="flex flex-col gap-1" data-watch-toggle>
+    <div class="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1" role="group" th:aria-label="#{watch.toggle.label}">
+        <span class="shrink-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{watch.toggle.label}">Consumo</span>
+        <a th:replace="~{fragments/core/chip :: filter(href=${rawHref}, text=#{watch.toggle.raw}, selected=${!toggle.corrected}, hxTarget=${hxTarget})}">Dati dell'orologio</a>
+        <th:block th:if="${toggle.available}">
+            <a th:replace="~{fragments/core/chip :: filter(href=${correctedHref}, text=#{watch.toggle.corrected}, selected=${toggle.corrected}, hxTarget=${hxTarget})}">Corretti</a>
+        </th:block>
+        <th:block th:unless="${toggle.available}">
+            <span aria-disabled="true" class="inline-flex shrink-0" th:insert="~{fragments/core/chip :: neutral(text=#{watch.toggle.corrected}, textClass='inline-flex h-11 items-center px-4 text-sm opacity-60')}">Corretti</span>
+        </th:block>
+    </div>
+    <p th:if="${toggle.note != null}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="${toggle.note}">Consumo dell'orologio × 0,87.</p>
+    <p th:if="${toggle.reason != null}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="${toggle.reason}">Correzione non disponibile.</p>
+</div>
+
+</body>
+</html>

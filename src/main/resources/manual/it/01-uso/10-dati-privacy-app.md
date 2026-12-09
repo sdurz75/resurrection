@@ -6,7 +6,7 @@ Cibi registrati, pasti, obiettivi e dati di Salute sono **tuoi**: li vede solo c
 
 ## Cosa arriva alla chat
 
-La chat usa un servizio esterno di intelligenza artificiale, configurato dall'amministratore. Al servizio arriva quello che scrivi e le foto che alleghi, più i dati che servono a rispondere: gli alimenti che citi, i totali dei giorni, le calorie consumate e il bilancio. Di Salute **non** arrivano passi, peso, sonno e allenamenti, né i nomi dei dispositivi. I calcoli li fa sempre l'app.
+La chat usa un servizio esterno di intelligenza artificiale, configurato dall'amministratore. Al servizio arriva quello che scrivi e le foto che alleghi, più i dati che servono a rispondere: gli alimenti che citi, i totali dei giorni, le calorie consumate e il bilancio. Se chiedi della correzione del consumo dell'orologio arriva anche la sua stima: il fattore, quanti giorni e pesate ha usato e di quanto cambiano peso e giro vita a settimana. Di Salute **non** arrivano le singole pesate, i passi, il sonno e gli allenamenti, né i nomi dei dispositivi. I calcoli li fa sempre l'app.
 
 Le foto allegate sono conservate dall'app nel suo archivio; il servizio esterno le riceve solo per leggerle.
 

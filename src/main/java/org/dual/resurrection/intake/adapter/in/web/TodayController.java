@@ -26,6 +26,7 @@ import org.dual.resurrection.intake.domain.DayParts;
 import org.dual.resurrection.intake.domain.IntakeRejectedException;
 import org.dual.resurrection.intake.domain.IntakeSource;
 import org.dual.resurrection.intake.port.in.IDayParts;
+import org.dual.resurrection.intake.port.in.IIntakeDayFlags;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
 import org.dual.resurrection.intake.port.in.IUserZone;
 import org.dual.resurrection.meal.domain.MealSummary;
@@ -82,9 +83,11 @@ public class TodayController {
     private final IGoals goals;
     private final IDayParts dayParts;
     private final IUserZone userZone;
+    private final IIntakeDayFlags dayFlags;
 
     public TodayController(IIntakeLog intake, IFoods foods, IMeals meals, ISystemEvents systemEvents, Messages messages, IGoals goals, IDayParts dayParts,
-                           IUserZone userZone) {
+                           IUserZone userZone, IIntakeDayFlags dayFlags) {
+        this.dayFlags = dayFlags;
         this.intake = intake;
         this.foods = foods;
         this.meals = meals;
@@ -244,6 +247,18 @@ public class TodayController {
         return respond(parseDate(date), null, tab, page, part, model, htmx);
     }
 
+    /**
+     * Segna il giorno incompleto (pasti non registrati) o toglie il segno: il valore e' esplicito (l'interruttore manda {@code incomplete=true} solo se
+     * acceso), quindi ripetere la richiesta non cambia nulla. Il giorno resta nel diario; lo ignora solo la calibrazione dell'orologio.
+     */
+    @PostMapping("/days/{date}/incomplete")
+    public String incomplete(@PathVariable String date, @RequestParam(defaultValue = "false") boolean incomplete, @RequestParam(required = false) String tab,
+                             @RequestParam(required = false) String part, Model model, @RequestHeader(value = "HX-Request", required = false) String htmx) {
+        LocalDate day = parseDate(date);
+        dayFlags.setIncomplete(day, incomplete);
+        return respond(day, null, tab, null, part, model, htmx);
+    }
+
     private String respond(LocalDate day, String error, String tab, Integer page, String part, Model model, String htmx) {
         if (htmx == null) {
             String active = TAB_SUMMARY.equals(tab) ? TAB_SUMMARY : TAB_LOG;
@@ -275,6 +290,7 @@ public class TodayController {
         model.addAttribute("hasNext", day.isBefore(today));
         var totals = intake.totals(day);
         model.addAttribute("totals", totals);
+        model.addAttribute("incomplete", dayFlags.isIncomplete(day));
         GoalTargets targets = goals.current();
         model.addAttribute("goalTargets", targets);
         model.addAttribute("fiberGoal", targets.fiber());

@@ -26,6 +26,7 @@
                         <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{health.col.steps}">Passi</th>
                         <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{health.col.weight}">Peso</th>
                         <th scope="col" class="py-1 pr-3 text-right font-normal" th:text="#{health.col.sleep}">Sonno</th>
+                        <th scope="col" class="py-1 pr-3 font-normal" th:text="#{watch.col.calibration}">Calibrazione</th>
                         <th scope="col" class="py-1 font-normal" th:text="#{health.col.counts}">Nelle statistiche</th>
                     </tr>
                     </thead>
@@ -38,6 +39,7 @@
                         <td class="py-1 pr-3 text-right" th:text="${r.steps}">8.000</td>
                         <td class="py-1 pr-3 text-right" th:text="${r.weight}">72,4</td>
                         <td class="py-1 pr-3 text-right" th:text="${r.sleep}">7 h 12 min</td>
+                        <td class="py-1 pr-3" th:text="${r.calibration}">usato</td>
                         <td class="py-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span th:text="${r.status}">conta</span>
@@ -68,6 +70,10 @@
             <p th:unless="${#lists.isEmpty(rows)}" class="mb-0 mt-2 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{health.days.note}">kcal; kg.</p>
             <p th:unless="${#lists.isEmpty(rows)}" class="mb-0 mt-1 text-caption text-ink-muted dark:text-ink-muted-dark"
                th:text="|#{health.quality.note} ${typicalBasal}|">Giornate parziali.</p>
+            <p th:unless="${#lists.isEmpty(rows)}" class="mb-0 mt-1 text-caption text-ink-muted dark:text-ink-muted-dark">
+                <span th:text="#{watch.col.note}">Calibrazione: come la correzione del consumo usa il giorno.</span>
+                <a th:href="@{/body}" th:text="#{watch.col.link}">La calibrazione dell'orologio</a>
+            </p>
             <div th:replace="~{fragments/core/pagination :: nav(${basePath}, '#health-listing', ${currentPage}, ${totalPages}, ${hasPrevious}, ${hasNext}, ${pageNumbers}, null, ${totalElements}, ${pageSize})}"></div>
         </div>
     </th:block>

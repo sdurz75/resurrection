@@ -11,7 +11,7 @@
 <div th:fragment="panel" id="dashboard-body" class="flex flex-col gap-4">
     <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         <th:block th:each="w : ${windows}">
-            <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(days=${w.key},metric=${metric},grain=${grain})}, text=${w.label}, selected=${w.selected}, hxTarget='#dashboard')}">7 giorni</a>
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(days=${w.key},metric=${metric},grain=${grain},watch=${watch.param})}, text=${w.label}, selected=${w.selected}, hxTarget='#dashboard')}">7 giorni</a>
         </th:block>
     </div>
 
@@ -20,6 +20,7 @@
               class="flex flex-wrap items-end gap-3">
             <input type="hidden" name="metric" th:value="${metric}">
             <input type="hidden" name="grain" th:value="${grain}">
+            <input type="hidden" name="watch" th:value="${watch.param}">
             <div class="w-44">
                 <label for="dashboard-from" class="mt-0" th:text="#{dashboard.custom.from}">Dal</label>
                 <div class="relative" x-data="dateCalendar" x-bind="root">
@@ -45,6 +46,15 @@
     <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
     <p class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="${rangeLabel}">1 nov 2026 – 26 nov 2026</p>
 
+    <th:block th:if="${hasHealth}">
+        <th:block th:if="${window != null}">
+            <div th:replace="~{fragments/app/watch-toggle :: toggle(toggle=${watch}, rawHref=@{/trends(days=${window},metric=${metric},grain=${grain},watch='raw')}, correctedHref=@{/trends(days=${window},metric=${metric},grain=${grain},watch='corrected')}, hxTarget='#dashboard')}"></div>
+        </th:block>
+        <th:block th:if="${window == null}">
+            <div th:replace="~{fragments/app/watch-toggle :: toggle(toggle=${watch}, rawHref=@{/trends(from=${fromIso},to=${toIso},metric=${metric},grain=${grain},watch='raw')}, correctedHref=@{/trends(from=${fromIso},to=${toIso},metric=${metric},grain=${grain},watch='corrected')}, hxTarget='#dashboard')}"></div>
+        </th:block>
+    </th:block>
+
     <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
         <th:block th:each="t : ${tiles}">
             <th:block th:replace="~{fragments/core/stat-tile :: tile(label=${t.label}, value=${t.value}, hint=${t.hint}, href=null, tone=${t.tone})}"></th:block>
@@ -61,10 +71,10 @@
             <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 <th:block th:each="m : ${metrics}">
                     <th:block th:if="${window != null}">
-                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(days=${window},metric=${m.key},grain=${grain})}, text=${m.label}, selected=${m.selected}, hxTarget='#dashboard')}">kcal</a>
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(days=${window},metric=${m.key},grain=${grain},watch=${watch.param})}, text=${m.label}, selected=${m.selected}, hxTarget='#dashboard')}">kcal</a>
                     </th:block>
                     <th:block th:if="${window == null}">
-                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(from=${fromIso},to=${toIso},metric=${m.key},grain=${grain})}, text=${m.label}, selected=${m.selected}, hxTarget='#dashboard')}">kcal</a>
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(from=${fromIso},to=${toIso},metric=${m.key},grain=${grain},watch=${watch.param})}, text=${m.label}, selected=${m.selected}, hxTarget='#dashboard')}">kcal</a>
                     </th:block>
                 </th:block>
             </div>
@@ -114,10 +124,10 @@
             <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 <th:block th:each="g : ${grains}">
                     <th:block th:if="${window != null}">
-                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(days=${window},metric=${metric},grain=${g.key})}, text=${g.label}, selected=${g.selected}, hxTarget='#dashboard')}">Giorno</a>
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(days=${window},metric=${metric},grain=${g.key},watch=${watch.param})}, text=${g.label}, selected=${g.selected}, hxTarget='#dashboard')}">Giorno</a>
                     </th:block>
                     <th:block th:if="${window == null}">
-                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(from=${fromIso},to=${toIso},metric=${metric},grain=${g.key})}, text=${g.label}, selected=${g.selected}, hxTarget='#dashboard')}">Giorno</a>
+                        <a th:replace="~{fragments/core/chip :: filter(href=@{/trends(from=${fromIso},to=${toIso},metric=${metric},grain=${g.key},watch=${watch.param})}, text=${g.label}, selected=${g.selected}, hxTarget='#dashboard')}">Giorno</a>
                     </th:block>
                 </th:block>
             </div>

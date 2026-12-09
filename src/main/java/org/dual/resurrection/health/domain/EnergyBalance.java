@@ -25,11 +25,20 @@ public record EnergyBalance(Map<LocalDate, BigDecimal> expenditure, Map<LocalDat
      * ({@code DayQuality}: orologio poco indossato, o esclusi dalla persona) restano fuori da consumate e bilancio, e {@code excludedDays} li conta.
      */
     public static EnergyBalance of(List<DayTotals> intakeDays, List<HealthDay> healthDays, LocalDate today, DayQuality.Typical typical) {
+        return of(intakeDays, healthDays, today, typical, ExpenditureCorrection.RAW);
+    }
+
+    /**
+     * Come {@link #of(List, List, LocalDate, DayQuality.Typical)}, con il consumo di ogni giorno moltiplicato per il fattore di {@code correction}
+     * ({@code WatchCalibration}); {@link ExpenditureCorrection#RAW} lascia il consumo dell'orologio. Quali giorni contano non cambia.
+     */
+    public static EnergyBalance of(List<DayTotals> intakeDays, List<HealthDay> healthDays, LocalDate today, DayQuality.Typical typical,
+                                   ExpenditureCorrection correction) {
         Map<LocalDate, BigDecimal> expenditure = new HashMap<>();
         int excluded = 0;
         for (HealthDay day : healthDays) {
             if (DayQuality.counts(day, typical)) {
-                expenditure.put(day.getLocalDate(), day.expenditureKcal());
+                expenditure.put(day.getLocalDate(), correction.apply(day.getLocalDate(), day.expenditureKcal()));
             } else if (day.expenditureKcal() != null || Boolean.TRUE.equals(day.getExcluded())) {
                 excluded++;
             }

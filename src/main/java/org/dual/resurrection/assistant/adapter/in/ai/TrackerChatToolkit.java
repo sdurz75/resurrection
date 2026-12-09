@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -43,6 +44,10 @@ import org.dual.resurrection.food.port.in.IFoods;
 import org.dual.resurrection.goal.domain.GoalTargets;
 import org.dual.resurrection.goal.port.in.IGoals;
 import org.dual.resurrection.health.domain.EnergyBalance;
+import org.dual.resurrection.health.domain.CorrectionMode;
+import org.dual.resurrection.health.domain.ExpenditureCorrection;
+import org.dual.resurrection.health.domain.WatchCalibration;
+import org.dual.resurrection.health.port.in.IWatchCalibration;
 import org.dual.resurrection.health.port.in.IHealth;
 import org.dual.resurrection.intake.domain.DayTotals;
 import org.dual.resurrection.intake.domain.FoodShare;
@@ -100,10 +105,12 @@ public class TrackerChatToolkit implements IChatToolkit {
     private final ObjectProvider<IChatAttachments> attachments;
     private final IDayParts dayParts;
     private final IUserZone userZone;
+    private final IWatchCalibration calibration;
 
     public TrackerChatToolkit(IFoods foods, IMeals meals, IIntakeLog intake, IIntakeAnalysis analysis, IGoals goals, IHealth health, IProposals proposals,
                               IPhotoReader photos, ISystemEvents systemEvents, Messages messages, ObjectProvider<IChatAttachments> attachments, IDayParts dayParts,
-                              IUserZone userZone) {
+                              IUserZone userZone, IWatchCalibration calibration) {
+        this.calibration = calibration;
         this.health = health;
         this.foods = foods;
         this.analysis = analysis;
@@ -257,10 +264,13 @@ public class TrackerChatToolkit implements IChatToolkit {
                 out.append("Estimated energy split: protein ").append(a.split().proteinPct()).append("%, carbs ").append(a.split().carbsPct())
                         .append("%, fat ").append(a.split().fatPct()).append("% (saturated ").append(a.split().satFatPct()).append("%).\n");
             }
-            // Dai dati di Salute solo energia consumata e bilancio (nient'altro va al provider del modello).
-            EnergyBalance energy = EnergyBalance.of(a.days(), health.days(a.from(), a.to()), today, health.typical());
+            // Dai dati di Salute solo energia consumata e bilancio, corretti come li vede la persona nelle pagine (IWatchCalibration#preferred); la
+            // calibrazione stessa (fattore, tendenza del peso, giorni esclusi) la da' solo watchCalibration, quando la persona la chiede.
+            ExpenditureCorrection correction = calibration.correction(a.from(), a.to(), calibration.preferred());
+            EnergyBalance energy = EnergyBalance.of(a.days(), health.days(a.from(), a.to()), today, health.typical(), correction);
             if (energy.hasData()) {
-                out.append("Energy burned (Apple Health, active + resting): ").append(energy.averageExpenditure() == null ? "n/a"
+                out.append(correction == ExpenditureCorrection.RAW ? "Energy burned (Apple Health, active + resting): "
+                                : "Energy burned (Apple Health, active + resting, corrected for the watch's bias estimated from the weight trend): ").append(energy.averageExpenditure() == null ? "n/a"
                         : round(energy.averageExpenditure()) + " kcal per day over " + energy.expenditureDays() + " days").append(". Balance eaten - burned: ")
                         .append(energy.averageBalance() == null ? "n/a (no day with both)" : round(energy.averageBalance()) + " kcal per day over "
                                 + energy.balanceDays() + " days with both (negative = deficit)").append(".\n");
@@ -317,6 +327,88 @@ public class TrackerChatToolkit implements IChatToolkit {
     }
 
     // ---------------------------------------------------------------- scrittura diretta (cibi e pasti gia' noti)
+
+    @Tool(description = "The correction of the burned energy measured by the user's Apple Watch, estimated from their weight trend, diary and watch data "
+            + "(see the manual, section 'Correzione del watch'): the current factor (corrected burn = watch burn x factor) with its 95% band, the period "
+            + "and the data it comes from (days used, weigh-ins, weight and waist trend per week) and the days left out and why; or why there is no "
+            + "estimate. Read-only and free. Use it for questions about the watch correction; report the numbers as given, do not recompute them.")
+    public String watchCalibration() {
+        try {
+            LocalDate today = intake.today();
+            WatchCalibration.Calibration c = calibration.calibrate(today, today);
+            StringBuilder out = new StringBuilder("The pages currently show the burned energy ")
+                    .append(calibration.preferred() == CorrectionMode.CORRECTED ? "corrected (when an estimate exists)" : "as recorded by the watch (raw)")
+                    .append("; the user changes this with the 'Consumo' choice on the pages.\n");
+            WatchCalibration.Estimate e = c.latestEstimate().orElse(null);
+            WatchCalibration.Window last = c.latest().orElse(null);
+            if (e == null) {
+                return out.append("No estimate: ").append(gapText(last == null ? null : last.gap()))
+                        .append(" Without an estimate the burned energy is never corrected.").toString();
+            }
+            out.append(String.format(Locale.ROOT, "Factor %.2f (%+.0f%% against the watch), 95%% band %.2f to %.2f", e.factor(), (e.factor() - 1) * 100,
+                    e.low(), e.high()));
+            if (Math.abs(e.factor() - e.rawFactor()) >= 0.005) {
+                out.append(String.format(Locale.ROOT, "; the raw estimate %.2f was pulled towards 1 because the data are uncertain", e.rawFactor()));
+            }
+            out.append(String.format(Locale.ROOT, ".%nEstimated on %s to %s: %d days used, %d weigh-ins (%d dropped as wrong readings); weight trend %+.2f kg "
+                            + "per week; on the days used average intake %d kcal and watch burn %d kcal.%n", e.windowFrom(), e.end(), e.pairedDays(), e.weighIns(),
+                    e.rejectedWeighIns(), e.weightKgPerWeek(), Math.round(e.meanIntake()), Math.round(e.meanWatch())));
+            if (e.waistCmPerWeek() == null) {
+                out.append("Waist: too few measurements to compare (optional).\n");
+            } else {
+                out.append(String.format(Locale.ROOT, "Waist trend %+.1f cm per week: ", e.waistCmPerWeek())).append(e.waistDisagrees()
+                        ? "opposite to the weight, so part of the weight change is probably water or glycogen and the estimate is more cautious.\n"
+                        : "consistent with the weight.\n");
+            }
+            if (last != null && last.gap() != null) {
+                out.append("This estimate is not being updated: the latest period has none (").append(gapText(last.gap()))
+                        .append("). It stays in use until there is a new one.\n");
+            }
+            Map<WatchCalibration.DayUse, Integer> left = new java.util.EnumMap<>(WatchCalibration.DayUse.class);
+            for (LocalDate d = e.windowFrom(); !d.isAfter(e.end()); d = d.plusDays(1)) {
+                WatchCalibration.DayUse use = c.uses().get(d);
+                if (use != null && use != WatchCalibration.DayUse.USED && use != WatchCalibration.DayUse.TODAY) {
+                    left.merge(use, 1, Integer::sum);
+                }
+            }
+            if (!left.isEmpty()) {
+                out.append("Days left out of that period:");
+                left.forEach((use, n) -> out.append(' ').append(useText(use)).append(' ').append(n).append(';'));
+                out.setLength(out.length() - 1);
+                out.append(".\n");
+            }
+            return out.append("The factor corrects the combined error of watch and diary: a diary that always misses something lowers it too.").toString();
+        } catch (RuntimeException e) {
+            return failure("watchCalibration", e);
+        }
+    }
+
+    private static String gapText(WatchCalibration.Gap gap) {
+        if (gap == null) {
+            return "it needs weeks of weigh-ins, diary and watch data together.";
+        }
+        return switch (gap) {
+            case NO_WEIGHT_TREND -> "too few weigh-ins to see where the weight is going.";
+            case FEW_WEIGH_INS -> "too few weigh-ins in the last weeks (two or three a week are needed).";
+            case SHORT_WEIGHT_SPAN -> "the weigh-ins cover too few weeks.";
+            case FEW_PAIRED_DAYS -> "too few days with a complete diary and the watch worn.";
+            case IMPLAUSIBLE -> "the result is not plausible (a very incomplete diary or a scale jump?).";
+        };
+    }
+
+    private static String useText(WatchCalibration.DayUse use) {
+        return switch (use) {
+            case USED -> "used";
+            case TODAY -> "today";
+            case NO_ENERGY -> "no watch burn";
+            case WATCH_PARTIAL -> "watch barely worn";
+            case WATCH_EXCLUDED -> "excluded by the user";
+            case ENERGY_OUTLIER -> "unusual burn";
+            case NO_INTAKE -> "empty diary";
+            case INTAKE_LOW -> "diary looks incomplete";
+            case INTAKE_FLAGGED -> "marked incomplete by the user";
+        };
+    }
 
     @Tool(description = "Log that the user ate a food that is ALREADY in their list (use findFoods first for the id). Give either the quantity in the food's unit "
             + "(g or ml) or a portion id with a count, e.g. portion #4 x 2; the app does the maths. Only when the user said what and how much they ate. "

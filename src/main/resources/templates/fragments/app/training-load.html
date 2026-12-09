@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<!-- Il corpo della scheda «Carico di allenamento» (pagina intera e risposta htmx dei chip). Variabili: window, windows, type, types, charts, weekly, hasWorkouts, burnedSummary, withoutEffort, loadText, loadNote. -->
+<!-- Il corpo della scheda «Carico di allenamento» (pagina intera e risposta htmx dei chip). Variabili: window, windows, type, types, charts, weekly, hasWorkouts, burnedSummary, withoutEffort, loadText, loadNote, watch, hasBurned (toggle «dati dellorologio / corretti» del consumo medio). -->
 <div th:fragment="panel" id="load-panel" class="flex flex-col gap-4">
     <th:block th:replace="~{fragments/core/card :: section(title=#{health.load.title}, body=~{::#load-now}, href=null, linkText=null)}">
         <div id="load-now" class="flex flex-col gap-1">
@@ -14,15 +14,19 @@
 
     <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         <th:block th:each="w : ${windows}">
-            <a th:replace="~{fragments/core/chip :: filter(href=@{/training-load(days=${w.key},type=${type})}, text=${w.label}, selected=${w.selected}, hxTarget='#load')}">90 giorni</a>
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/training-load(days=${w.key},type=${type},watch=${watch.param})}, text=${w.label}, selected=${w.selected}, hxTarget='#load')}">90 giorni</a>
         </th:block>
     </div>
     <!-- Tutti gli allenamenti o un solo tipo: il tipo scelto filtra il carico, non il consumo calorico (la linea tratteggiata resta). -->
     <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         <th:block th:each="t : ${types}">
-            <a th:replace="~{fragments/core/chip :: filter(href=@{/training-load(days=${window},type=${t.key})}, text=${t.label}, selected=${t.selected}, hxTarget='#load')}">Tutti</a>
+            <a th:replace="~{fragments/core/chip :: filter(href=@{/training-load(days=${window},type=${t.key},watch=${watch.param})}, text=${t.label}, selected=${t.selected}, hxTarget='#load')}">Tutti</a>
         </th:block>
     </div>
+
+    <th:block th:if="${hasBurned}">
+        <div th:replace="~{fragments/app/watch-toggle :: toggle(toggle=${watch}, rawHref=@{/training-load(days=${window},type=${type},watch='raw')}, correctedHref=@{/training-load(days=${window},type=${type},watch='corrected')}, hxTarget='#load')}"></div>
+    </th:block>
 
     <p th:unless="${hasWorkouts}" class="m-0 text-ink-muted dark:text-ink-muted-dark">
         <span th:text="#{load.noData}">Nessun allenamento nel periodo.</span>

@@ -18,6 +18,7 @@
     <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
 
     <form th:action="@{/reports}" method="get" class="flex flex-wrap items-end gap-3 print:hidden">
+        <input type="hidden" name="watch" th:value="${watch.param}">
         <div class="w-44">
             <label for="report-from" class="mt-0" th:text="#{dashboard.custom.from}">Dal</label>
             <div class="relative" x-data="dateCalendar" x-bind="root">
@@ -40,6 +41,11 @@
         <a th:replace="~{fragments/core/button :: neutralLink(href=@{/reports/export.csv(from=${fromIso},to=${toIso})}, text=#{report.csv.download}, extraClass=null, size=null)}">CSV</a>
     </form>
     <p class="m-0 text-small text-ink-muted print:hidden dark:text-ink-muted-dark" th:text="#{report.printHint}">Per il PDF usa Stampa.</p>
+
+    <th:block th:if="${hasHealth}">
+        <div class="print:hidden" th:insert="~{fragments/app/watch-toggle :: toggle(toggle=${watch}, rawHref=@{/reports(from=${fromIso},to=${toIso},watch='raw')}, correctedHref=@{/reports(from=${fromIso},to=${toIso},watch='corrected')}, hxTarget=null)}"></div>
+        <p th:if="${watch.note != null}" class="m-0 hidden text-caption print:block" th:text="${watch.note}">Consumo corretto.</p>
+    </th:block>
 
     <section>
         <h2 class="mb-2 mt-0 text-lg" th:text="#{report.summary.title}">Medie giornaliere</h2>

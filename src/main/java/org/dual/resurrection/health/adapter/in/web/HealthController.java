@@ -20,7 +20,9 @@ import org.dual.resurrection.health.domain.HealthDay;
 import org.dual.resurrection.health.domain.HealthImportException;
 import org.dual.resurrection.health.domain.HealthWorkout;
 import org.dual.resurrection.health.domain.ImportSummary;
+import org.dual.resurrection.health.domain.WatchCalibration;
 import org.dual.resurrection.health.port.in.IHealth;
+import org.dual.resurrection.health.port.in.IWatchCalibration;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -50,8 +52,10 @@ public class HealthController {
     private final IHealth health;
     private final Messages messages;
     private final IUserZone userZone;
+    private final IWatchCalibration calibration;
 
-    public HealthController(IHealth health, Messages messages, IUserZone userZone) {
+    public HealthController(IHealth health, Messages messages, IUserZone userZone, IWatchCalibration calibration) {
+        this.calibration = calibration;
         this.health = health;
         this.messages = messages;
         this.userZone = userZone;
@@ -59,7 +63,7 @@ public class HealthController {
 
     /** {@code status} e' il testo dello stato; {@code counts} se conta adesso; {@code manual} se c'e' una scelta esplicita da poter annullare. */
     record DayRow(LocalDate date, String label, String active, String basal, String total, String steps, String weight, String sleep, String status,
-                  boolean counts, boolean manual, boolean hasEnergy) {
+                  boolean counts, boolean manual, boolean hasEnergy, String calibration) {
     }
 
     record WorkoutRow(String date, String name, String minutes, String kcal, String effort, String load) {
@@ -152,12 +156,17 @@ public class HealthController {
             totalPages = pages(total);
             currentPage = clamp(requestedPage, totalPages);
             DayQuality.Typical typical = health.typical();
-            for (HealthDay d : slice(all, currentPage)) {
+            List<HealthDay> shown = slice(all, currentPage);
+            // come la calibrazione dell'orologio usa ogni giorno mostrato (WatchCalibration: riferimento centrato sul giorno, non su oggi)
+            java.util.Map<LocalDate, WatchCalibration.DayUse> uses = shown.isEmpty() ? java.util.Map.of()
+                    : calibration.calibrate(shown.get(shown.size() - 1).getLocalDate(), shown.get(0).getLocalDate()).uses();
+            for (HealthDay d : shown) {
                 DayQuality.Status status = DayQuality.status(d, typical);
                 rows.add(new DayRow(d.getLocalDate(), d.getLocalDate().format(day), kcal(d.getActiveKcal(), locale), kcal(d.getBasalKcal(), locale),
                         kcal(d.expenditureKcal(), locale), d.getSteps() == null ? "—" : NumberFormat.getIntegerInstance(locale).format(d.getSteps()),
                         one(d.getWeightKg(), locale), d.getSleepTotalH() == null ? "—" : hours(d.getSleepTotalH()),
-                        messages.get("health.status." + status.name()), DayQuality.counts(d, typical), d.getExcluded() != null, d.expenditureKcal() != null));
+                        messages.get("health.status." + status.name()), DayQuality.counts(d, typical), d.getExcluded() != null, d.expenditureKcal() != null,
+                        uses.containsKey(d.getLocalDate()) ? messages.get("watch.use." + uses.get(d.getLocalDate()).name()) : "—"));
             }
             model.addAttribute("typicalBasal", typical.basal() == null ? messages.get("health.quality.noReference", DayQuality.MIN_HISTORY)
                     : messages.get("health.quality.reference", kcal(typical.active(), locale), kcal(typical.basal(), locale)));

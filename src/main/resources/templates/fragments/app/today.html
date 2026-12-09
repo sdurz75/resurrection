@@ -28,6 +28,14 @@
         <th:block th:replace="~{fragments/core/stat-tile :: tile(label=#{today.tile.fiber}, value=${totals.total.fiber != null} ? |${#numbers.formatDecimal(totals.total.fiber, 1, 1)} g| : '—', hint=${fiberGoal != null} ? #{today.tile.fiber.goal(${#numbers.formatDecimal(fiberGoal, 1, 0)})} : #{today.tile.fiber.hint}, href=null, tone=${fiberTone})}"></th:block>
     </div>
 
+    <!-- Giornata incompleta: un valore esplicito a ogni cambio (acceso = incomplete=true, spento = niente = false), mai un toggle lato server. -->
+    <form th:unless="${tab == 'registra'}" th:action="@{/days/{d}/incomplete(d=${dateIso},tab=${tab},part=${part})}" method="post"
+          th:hx-post="@{/days/{d}/incomplete(d=${dateIso},tab=${tab},part=${part})}" hx-trigger="change" hx-target="#today-day" hx-swap="outerHTML"
+          class="flex flex-col gap-1">
+        <label th:replace="~{fragments/core/switch :: toggle(id='today-incomplete', name='incomplete', text=#{today.incomplete.label}, checked=${incomplete}, model=null, title=null)}">Giornata incompleta</label>
+        <p class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{today.incomplete.hint}">Esclusa dalla calibrazione dell'orologio.</p>
+    </form>
+
     <th:block th:replace="~{fragments/core/card :: section(title=#{today.entries.title}, body=~{::#today-parts}, href=null, linkText=null)}">
         <div id="today-parts" class="md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:items-start md:gap-6">
             <th:block th:replace="~{fragments/core/tabs :: list(extraClass='side mb-4 md:mb-0 md:border-b-0', body=~{::#today-part-tabs})}">

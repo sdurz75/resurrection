@@ -15,6 +15,7 @@ import java.util.function.Function;
 import com.trenolab.hexa.core.authz.port.in.RequiresPermission;
 import com.trenolab.hexa.core.kernel.i18n.Messages;
 import org.dual.resurrection.health.domain.EnergyBalance;
+import org.dual.resurrection.health.domain.WatchCalibration;
 import org.dual.resurrection.health.domain.HealthDay;
 import org.dual.resurrection.health.port.in.IHealth;
 import org.dual.resurrection.intake.domain.DayTotals;
@@ -42,8 +43,10 @@ public class BodyController {
     private final IIntakeAnalysis analysis;
     private final Messages messages;
     private final IUserZone userZone;
+    private final WatchCorrectionView watchView;
 
-    public BodyController(IHealth health, IIntakeAnalysis analysis, Messages messages, IUserZone userZone) {
+    public BodyController(IHealth health, IIntakeAnalysis analysis, Messages messages, IUserZone userZone, WatchCorrectionView watchView) {
+        this.watchView = watchView;
         this.health = health;
         this.analysis = analysis;
         this.messages = messages;
@@ -84,13 +87,20 @@ public class BodyController {
     record Choice(String key, String label, boolean selected) {
     }
 
+    /**
+     * La scheda «Calibrazione dell'orologio»: {@code headline} = il fattore attuale o perche' manca; {@code lines} = come e' stato stimato (finestra, giorni,
+     * pesate, peso e giro vita, giorni lasciati fuori); {@code chart} = il fattore nel tempo (vuoto senza stime nel periodo).
+     */
+    record CalibrationCard(String headline, List<String> lines, ChartSpec chart, String desc, boolean hasChart) {
+    }
+
     /** Un grafico con titolo, unita' dei due assi (il destro e' vuoto senza confronto), riepilogo e descrizione per chi non vede il disegno. */
     record Card(String title, String leftUnit, String rightLabel, String summary, ChartSpec chart, String desc) {
     }
 
     @GetMapping("/body")
     public String body(@RequestParam(required = false) Integer days, @RequestParam(required = false) String metric,
-                       @RequestParam(required = false) String kcal, Model model,
+                       @RequestParam(required = false) String kcal, @RequestParam(required = false) String watch, Model model,
                        @RequestHeader(value = "HX-Target", required = false) String htmxTarget) {
         Locale locale = LocaleContextHolder.getLocale();
         int window = days != null && WINDOWS.contains(days) ? days : 90;
@@ -108,7 +118,8 @@ public class BodyController {
             }
         }
         // consumo (attiva + a riposo) e bilancio solo dove sono onesti (giorni che contano, oggi escluso): vedi EnergyBalance
-        EnergyBalance energy = EnergyBalance.of(intakeDays, new ArrayList<>(healthDays.values()), today, health.typical());
+        WatchCorrectionView.Resolved watchCorrection = watchView.resolve(watch, from, today, locale);
+        EnergyBalance energy = EnergyBalance.of(intakeDays, new ArrayList<>(healthDays.values()), today, health.typical(), watchCorrection.correction());
         BodyMetric cardio = BodyMetric.parseCardio(metric);
         int bucket = window >= WEEKLY_FROM ? 7 : 1;
 
@@ -144,6 +155,8 @@ public class BodyController {
         model.addAttribute("weekly", bucket > 1);
         model.addAttribute("hasKcal", !intake.isEmpty());
         model.addAttribute("kcalParam", view.param());
+        model.addAttribute("watch", watchCorrection.toggle());
+        model.addAttribute("calibration", calibrationCard(watchCorrection.calibration(), from, today, locale));
         model.addAttribute("showIntake", view.intake());
         model.addAttribute("hasBurned", !energy.expenditure().isEmpty());
         model.addAttribute("kcalModes", List.of(new Choice("intake", messages.get("body.kcal.mode.intake"), view.intake()),
@@ -153,6 +166,70 @@ public class BodyController {
         model.addAttribute("hasData", healthDays.values().stream().anyMatch(d -> BodyMetric.WEIGHT.of(d) != null || BodyMetric.WAIST.of(d) != null
                 || d.getRestingHr() != null || d.getHrvMs() != null || d.getVo2Max() != null || d.getRespRate() != null || d.getWalkingHr() != null));
         return "body".equals(htmxTarget) ? "fragments/app/body :: panel" : "app/body";
+    }
+
+    /** La calibrazione dell'orologio: la stima piu' recente spiegata e il fattore nel tempo nel periodo mostrato. */
+    private CalibrationCard calibrationCard(WatchCalibration.Calibration c, LocalDate from, LocalDate today, Locale locale) {
+        DateTimeFormatter dm = DateTimeFormatter.ofPattern("d/M", locale);
+        DateTimeFormatter dmy = DateTimeFormatter.ofPattern("d MMM yyyy", locale);
+        NumberFormat one = NumberFormat.getNumberInstance(locale);
+        one.setMinimumFractionDigits(1);
+        one.setMaximumFractionDigits(2);
+        List<String> lines = new ArrayList<>();
+        String headline;
+        WatchCalibration.Estimate e = c.latestEstimate().orElse(null);
+        if (e == null) {
+            headline = messages.get("watch.gap." + c.latest().map(w -> w.gap().name()).orElse("NO_DATA"));
+        } else {
+            headline = messages.get("watch.card.factor", WatchCorrectionView.factor(e.factor(), locale), WatchCorrectionView.percent(e.factor()),
+                    WatchCorrectionView.factor(e.low(), locale), WatchCorrectionView.factor(e.high(), locale));
+            WatchCalibration.Window last = c.latest().orElseThrow();
+            if (last.gap() != null) {
+                // l'ultima finestra non ha una stima: il fattore applicato e' quello tenuto dall'ultima stima, e si dice che e' fermo
+                lines.add(messages.get("watch.card.stale", e.end().format(dmy), messages.get("watch.gap." + last.gap().name())));
+            }
+            lines.add(messages.get("watch.card.window", e.windowFrom().format(dmy), e.end().format(dmy), e.pairedDays(), e.weighIns(), e.rejectedWeighIns()));
+            lines.add(messages.get("watch.card.weight", (e.weightKgPerWeek() > 0 ? "+" : "") + one.format(e.weightKgPerWeek()),
+                    Numbers.kcal(BigDecimal.valueOf(e.meanIntake()), locale), Numbers.kcal(BigDecimal.valueOf(e.meanWatch()), locale)));
+            if (e.waistCmPerWeek() == null) {
+                lines.add(messages.get("watch.card.waist.none"));
+            } else {
+                String waist = (e.waistCmPerWeek() > 0 ? "+" : "") + one.format(e.waistCmPerWeek());
+                lines.add(messages.get(e.waistDisagrees() ? "watch.card.waist.disagrees" : "watch.card.waist.agrees", waist));
+            }
+            if (Math.abs(e.factor() - e.rawFactor()) >= 0.005) {
+                lines.add(messages.get("watch.card.shrunk", WatchCorrectionView.factor(e.rawFactor(), locale)));
+            }
+            Map<WatchCalibration.DayUse, Integer> left = new java.util.EnumMap<>(WatchCalibration.DayUse.class);
+            for (LocalDate d = e.windowFrom(); !d.isAfter(e.end()); d = d.plusDays(1)) {
+                WatchCalibration.DayUse use = c.uses().get(d);
+                if (use != null && use != WatchCalibration.DayUse.USED && use != WatchCalibration.DayUse.TODAY) {
+                    left.merge(use, 1, Integer::sum);
+                }
+            }
+            if (!left.isEmpty()) {
+                List<String> parts = new ArrayList<>();
+                left.forEach((use, n) -> parts.add(messages.get("watch.use." + use.name()) + " " + n));
+                lines.add(messages.get("watch.card.left", String.join(" · ", parts)));
+            }
+        }
+        List<CalibrationChart.Point> points = new ArrayList<>();
+        Map<LocalDate, WatchCalibration.Estimate> byEnd = new HashMap<>();
+        c.windows().stream().filter(w -> w.estimate() != null).forEach(w -> byEnd.put(w.end(), w.estimate()));
+        for (LocalDate d = from; d.isBefore(today); d = d.plusDays(1)) {
+            WatchCalibration.Estimate x = byEnd.get(d);
+            points.add(x == null ? new CalibrationChart.Point(d.format(dm), null, null, null, messages.get("watch.chart.none"))
+                    : new CalibrationChart.Point(d.format(dm), scale(x.factor()), scale(x.low()), scale(x.high()),
+                            messages.get("watch.chart.tip", WatchCorrectionView.factor(x.factor(), locale), WatchCorrectionView.factor(x.low(), locale),
+                                    WatchCorrectionView.factor(x.high(), locale))));
+        }
+        ChartSpec chart = CalibrationChart.of(points, messages.get("watch.chart.factor"), messages.get("watch.chart.band"), messages.get("watch.chart.reference"),
+                locale);
+        return new CalibrationCard(headline, lines, chart, headline + (lines.isEmpty() ? "" : " " + String.join(" ", lines)), chart.hasData("factor"));
+    }
+
+    private static BigDecimal scale(double v) {
+        return BigDecimal.valueOf(v).setScale(3, RoundingMode.HALF_UP);
     }
 
     private Card card(BodyMetric metric, LocalDate from, LocalDate to, int bucket, Map<LocalDate, HealthDay> days, Function<LocalDate, BigDecimal> overlay,
