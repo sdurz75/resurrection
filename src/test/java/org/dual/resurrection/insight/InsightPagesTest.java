@@ -17,6 +17,7 @@ import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.food.port.in.IFoods;
 import org.dual.resurrection.intake.domain.IntakeSource;
 import org.dual.resurrection.intake.port.in.IIntakeLog;
+import org.dual.resurrection.intake.port.in.IWeekStart;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,6 +39,9 @@ class InsightPagesTest {
 
     @Autowired
     private IIntakeLog intake;
+
+    @Autowired
+    private IWeekStart weekStart;
 
     private Food pasta() {
         return foods.save(new FoodDraft(null, "Pasta", FoodUnit.G, new Nutrients(new BigDecimal("350"), new BigDecimal("12"), new BigDecimal("72"),
@@ -92,6 +96,22 @@ class InsightPagesTest {
         // la progressione: tre serie (kcal, proteine, saturi), la media dei precedenti tratteggiata e i tre passi giorno/settimana/mese
         assertThat(fragment).contains("Progressione rispetto ai periodi precedenti", "Media dei precedenti", "\"dashed\":true",
                 "grain=week", "grain=month");
+    }
+
+    @Test
+    void theCurrentWeekStartsOnTheChosenDayAndTheChipsKeepIt() throws Exception {
+        eatYesterday(pasta(), "100");
+        // la settimana comincia oggi: ieri resta fuori, il periodo e' il solo oggi
+        LocalDate today = intake.today();
+        weekStart.configure(today.getDayOfWeek());
+
+        String fragment = mockMvc.perform(get("/trends").param("days", "week").header("HX-Request", "true").header("HX-Target", "dashboard"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(fragment).contains("Questa settimana", "0 su 1", "href=\"/trends?days=week&amp;metric=fiber&amp;grain=day\"");
+        // dal giorno prima la settimana contiene anche ieri
+        weekStart.configure(today.minusDays(1).getDayOfWeek());
+        assertThat(mockMvc.perform(get("/trends").param("days", "week")).andReturn().getResponse().getContentAsString()).contains("1 su 2");
     }
 
     /** «Indietro» con la cache di htmx vuota: la richiesta ha HX-Request ma nessun bersaglio, e deve avere la pagina intera col layout. */

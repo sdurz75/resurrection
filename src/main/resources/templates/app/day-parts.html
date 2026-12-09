@@ -31,6 +31,20 @@
         <div th:replace="~{fragments/core/form-actions :: row(body=~{fragments/core/button :: primary(type='submit', text=#{dayParts.zone.save}, extraClass=null, size=null)})}"></div>
     </form>
 
+    <form th:action="@{/day-parts/week}" method="post" class="flex flex-col gap-3">
+        <div>
+            <label for="dp-week" class="mt-0" th:text="#{dayParts.week.label}">Primo giorno della settimana</label>
+            <div class="relative" x-data="pinesSelect" x-bind="root">
+                <select id="dp-week" name="firstDay" class="sr-only" tabindex="-1" aria-hidden="true">
+                    <option th:each="d : ${weekDays}" th:value="${d.key}" th:selected="${d.key == firstDay}" th:text="${d.label}">Lunedì</option>
+                </select>
+                <div th:replace="~{fragments/core/select :: ui}"></div>
+            </div>
+            <p class="m-0 mt-1 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{dayParts.week.help}">Dove comincia la settimana.</p>
+        </div>
+        <div th:replace="~{fragments/core/form-actions :: row(body=~{fragments/core/button :: primary(type='submit', text=#{dayParts.week.save}, extraClass=null, size=null)})}"></div>
+    </form>
+
     <form th:action="@{/day-parts}" method="post" class="flex flex-col gap-4">
         <fieldset th:each="row : ${rows}" class="m-0 flex flex-col gap-2 rounded-lg border border-line p-3 dark:border-line-dark">
             <legend class="px-1 font-semibold" th:text="#{|today.part.${row.key}|}">Mattina</legend>

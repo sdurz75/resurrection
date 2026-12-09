@@ -24,14 +24,24 @@ class TrendTest {
     @Test
     void periodsEndToday() {
         LocalDate today = LocalDate.of(2026, 11, 29);
-        assertThat(DashboardController.periods("day", today, Locale.ITALY)).hasSize(30);
-        List<DashboardController.Period> weeks = DashboardController.periods("week", today, Locale.ITALY);
+        assertThat(DashboardController.periods("day", today, java.time.DayOfWeek.MONDAY, Locale.ITALY)).hasSize(30);
+        List<DashboardController.Period> weeks = DashboardController.periods("week", today, java.time.DayOfWeek.MONDAY, Locale.ITALY);
         assertThat(weeks).hasSize(12);
         assertThat(weeks.get(11).from()).isEqualTo(LocalDate.of(2026, 11, 23));
         assertThat(weeks.get(11).to()).isEqualTo(today);
-        List<DashboardController.Period> months = DashboardController.periods("month", today, Locale.ITALY);
+        List<DashboardController.Period> months = DashboardController.periods("month", today, java.time.DayOfWeek.MONDAY, Locale.ITALY);
         assertThat(months.get(0).from()).isEqualTo(LocalDate.of(2025, 12, 1));
         assertThat(months.get(11).to()).isEqualTo(today);
+    }
+
+    @Test
+    void weeksStartOnTheChosenDay() {
+        // domenica 29 novembre 2026: con la domenica come primo giorno la settimana in corso e' solo oggi
+        LocalDate today = LocalDate.of(2026, 11, 29);
+        List<DashboardController.Period> weeks = DashboardController.periods("week", today, java.time.DayOfWeek.SUNDAY, Locale.ITALY);
+        assertThat(weeks.get(11).from()).isEqualTo(today);
+        assertThat(weeks.get(10).from()).isEqualTo(LocalDate.of(2026, 11, 22));
+        assertThat(weeks.get(10).to()).isEqualTo(LocalDate.of(2026, 11, 28));
     }
 
     @Test

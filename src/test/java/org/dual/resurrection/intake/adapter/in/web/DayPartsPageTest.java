@@ -10,6 +10,7 @@ import java.time.LocalTime;
 import org.dual.resurrection.intake.domain.DayParts;
 import org.dual.resurrection.intake.port.in.IDayParts;
 import org.dual.resurrection.intake.port.in.IUserZone;
+import org.dual.resurrection.intake.port.in.IWeekStart;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,9 @@ class DayPartsPageTest {
 
     @Autowired
     private IUserZone userZone;
+
+    @Autowired
+    private IWeekStart weekStart;
 
     @AfterEach
     void forgetTheZone() {
@@ -84,6 +88,19 @@ class DayPartsPageTest {
 
         mockMvc.perform(post("/day-parts/zone").param("zone", "")).andExpect(redirectedUrl("/day-parts?saved"));
         assertThat(userZone.configured()).isEmpty();
+    }
+
+    @Test
+    void theFirstDayOfTheWeekIsMondayUntilChosen() throws Exception {
+        assertThat(weekStart.firstDay()).isEqualTo(java.time.DayOfWeek.MONDAY);
+        assertThat(mockMvc.perform(get("/day-parts")).andReturn().getResponse().getContentAsString())
+                .contains("id=\"dp-week\"", "Primo giorno della settimana", "<option value=\"MONDAY\" selected=\"selected\">Lunedì</option>");
+
+        mockMvc.perform(post("/day-parts/week").param("firstDay", "SUNDAY")).andExpect(redirectedUrl("/day-parts?saved"));
+        assertThat(weekStart.firstDay()).isEqualTo(java.time.DayOfWeek.SUNDAY);
+        assertThat(mockMvc.perform(post("/day-parts/week").param("firstDay", "lunedi")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("Giorno della settimana non valido");
+        assertThat(weekStart.firstDay()).isEqualTo(java.time.DayOfWeek.SUNDAY);
     }
 
     @Test

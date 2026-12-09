@@ -58,7 +58,7 @@ class PagesRenderingTests {
     void theDayPartsAndTimeZonePageIsInTheManageMenu() throws Exception {
         String body = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(body).contains("href=\"/day-parts\"", "Fasce orarie e fuso");
+        assertThat(body).contains("href=\"/day-parts\"", "Fasce orarie, fuso e settimana");
         // non e' piu' un link sotto il modulo di registrazione
         assertThat(body.substring(body.indexOf("id=\"today-add-body\""), body.indexOf("id=\"today-day-slot\""))).doesNotContain("href=\"/day-parts\"");
     }

@@ -1,6 +1,7 @@
 package org.dual.resurrection.insight.adapter.in.web;
 
 import org.dual.resurrection.intake.port.in.IUserZone;
+import org.dual.resurrection.intake.port.in.IWeekStart;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -31,16 +32,20 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * L'andamento ({@code /trends}): una finestra di giorni (7, 30, 90 o un periodo scelto), le medie per giorno registrato contro gli obiettivi, la serie di
+ * L'andamento ({@code /trends}): una finestra di giorni (la settimana in corso, 7, 30, 90 o un periodo scelto), le medie per giorno registrato contro gli obiettivi, la serie di
  * giorni consecutivi, il grafico di UN nutriente per giorno (si sceglie coi chip), la tabella dei dati, la ripartizione dell'energia e i cibi che pesano di
  * piu'. Stessa URL, due risposte: con htmx e bersaglio {@code #dashboard} solo il pannello (i chip fanno push dell'URL, cosi' ricarica e «indietro» tengono
- * la scelta); i chip del nutriente tengono la finestra di 7/30/90 giorni come tale, non come date fisse.
+ * la scelta); i chip del nutriente tengono la finestra (settimana in corso o 7/30/90 giorni) come tale, non come date fisse. La settimana comincia dal primo
+ * giorno scelto dalla persona ({@code IWeekStart}, da {@code /day-parts}).
  */
 @Controller
 @RequiresPermission(permission = "tracker:use")
 public class DashboardController {
 
-    static final List<Integer> WINDOWS = List.of(7, 30, 90);
+    /** La settimana in corso ({@link #WEEK}) e gli ultimi 7, 30, 90 giorni: il valore del parametro {@code days}. */
+    static final String WEEK = "week";
+    static final List<String> WINDOWS = List.of(WEEK, "7", "30", "90");
+    private static final String DEFAULT_WINDOW = "7";
     static final List<String> GRAINS = List.of("day", "week", "month");
     private static final List<Metric> TREND_METRICS = List.of(Metric.KCAL, Metric.PROTEIN, Metric.SATFAT);
 
@@ -49,13 +54,15 @@ public class DashboardController {
     private final IHealth health;
     private final Messages messages;
     private final IUserZone userZone;
+    private final IWeekStart weekStart;
 
-    public DashboardController(IIntakeAnalysis analysis, IGoals goals, IHealth health, Messages messages, IUserZone userZone) {
+    public DashboardController(IIntakeAnalysis analysis, IGoals goals, IHealth health, Messages messages, IUserZone userZone, IWeekStart weekStart) {
         this.analysis = analysis;
         this.goals = goals;
         this.health = health;
         this.messages = messages;
         this.userZone = userZone;
+        this.weekStart = weekStart;
     }
 
     record Tile(String label, String value, String hint, String tone) {
@@ -81,24 +88,24 @@ public class DashboardController {
     }
 
     @GetMapping("/trends")
-    public String dashboard(@RequestParam(required = false) Integer days, @RequestParam(required = false) String from,
+    public String dashboard(@RequestParam(required = false) String days, @RequestParam(required = false) String from,
                             @RequestParam(required = false) String to, @RequestParam(required = false) String metric, @RequestParam(required = false) String grain, Model model,
                             @RequestHeader(value = "HX-Target", required = false) String htmxTarget) {
         Locale locale = LocaleContextHolder.getLocale();
         String error = null;
-        Integer window = null;
+        String window = null;
         WindowAnalysis result;
         try {
             if (from != null && !from.isBlank() && to != null && !to.isBlank()) {
                 result = analysis.analyze(LocalDate.parse(from.strip()), LocalDate.parse(to.strip()));
             } else {
-                window = days != null && WINDOWS.contains(days) ? days : 7;
-                result = analysis.lastDays(window);
+                window = days != null && WINDOWS.contains(days.strip()) ? days.strip() : DEFAULT_WINDOW;
+                result = window(window);
             }
         } catch (IntakeRejectedException | DateTimeParseException e) {
             error = messages.get("intake.error.window");
-            window = 7;
-            result = analysis.lastDays(window);
+            window = DEFAULT_WINDOW;
+            result = window(window);
         }
         GoalTargets targets = goals.current();
         EnergyBalance energy = EnergyBalance.of(result.days(), health.days(result.from(), result.to()), LocalDate.now(userZone.zone()), health.typical());
@@ -134,6 +141,15 @@ public class DashboardController {
         return "dashboard".equals(htmxTarget) ? "fragments/app/dashboard :: panel" : "app/dashboard";
     }
 
+    /** La settimana in corso, dal suo primo giorno a oggi, oppure gli ultimi N giorni. */
+    private WindowAnalysis window(String window) {
+        if (WEEK.equals(window)) {
+            LocalDate today = LocalDate.now(userZone.zone());
+            return analysis.analyze(IWeekStart.startOfWeek(today, weekStart.firstDay()), today);
+        }
+        return analysis.lastDays(Integer.parseInt(window));
+    }
+
     private List<Choice> grains(String selected) {
         List<Choice> out = new ArrayList<>();
         for (String g : GRAINS) {
@@ -142,15 +158,18 @@ public class DashboardController {
         return out;
     }
 
-    /** I periodi del grafico di progressione, dal piu' vecchio a quello in corso: 30 giorni, 12 settimane (dal lunedi') o 12 mesi (dal primo del mese). */
-    static List<Period> periods(String grain, LocalDate today, Locale locale) {
+    /**
+     * I periodi del grafico di progressione, dal piu' vecchio a quello in corso: 30 giorni, 12 settimane (da {@code firstDay}) o 12 mesi (dal primo del
+     * mese).
+     */
+    static List<Period> periods(String grain, LocalDate today, DayOfWeek firstDay, Locale locale) {
         List<Period> out = new ArrayList<>();
         DateTimeFormatter dm = DateTimeFormatter.ofPattern("d/M", locale);
         switch (grain) {
             case "week" -> {
-                LocalDate monday = today.with(DayOfWeek.MONDAY);
+                LocalDate start = IWeekStart.startOfWeek(today, firstDay);
                 for (int i = 11; i >= 0; i--) {
-                    LocalDate from = monday.minusWeeks(i);
+                    LocalDate from = start.minusWeeks(i);
                     out.add(new Period(from, from.plusDays(6).isAfter(today) ? today : from.plusDays(6), from.format(dm)));
                 }
             }
@@ -207,7 +226,7 @@ public class DashboardController {
 
     private List<Trend> trends(String grain, Locale locale) {
         LocalDate today = LocalDate.now(userZone.zone());
-        List<Period> periods = periods(grain, today, locale);
+        List<Period> periods = periods(grain, today, weekStart.firstDay(), locale);
         WindowAnalysis range = analysis.analyze(periods.get(0).from(), today);
         Map<LocalDate, DayTotals> days = new LinkedHashMap<>();
         range.days().forEach(d -> days.put(d.date(), d));
@@ -234,10 +253,11 @@ public class DashboardController {
         return out;
     }
 
-    private List<Choice> windows(Integer window) {
+    private List<Choice> windows(String window) {
         List<Choice> out = new ArrayList<>();
-        for (Integer w : WINDOWS) {
-            out.add(new Choice(String.valueOf(w), messages.get("dashboard.window.days", w), w.equals(window)));
+        for (String w : WINDOWS) {
+            String label = WEEK.equals(w) ? messages.get("dashboard.window.week") : messages.get("dashboard.window.days", Integer.parseInt(w));
+            out.add(new Choice(w, label, w.equals(window)));
         }
         return out;
     }
