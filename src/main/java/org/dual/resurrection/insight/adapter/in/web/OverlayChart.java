@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 
 /**
  * Il grafico con una serie PRINCIPALE (linea piena, asse sinistro) e, se c'e', una di CONFRONTO (asse destro, altra unita'), come {@link ChartSpec}.
@@ -30,18 +31,13 @@ final class OverlayChart {
         }
     }
 
-    /** Il grafico del bilancio: SOLO barre col segno (surplus sopra lo zero, deficit sotto), un asse, niente serie principale a linea. */
-    static ChartSpec balance(List<Point> points, String label, Locale locale) {
-        List<String> labels = new ArrayList<>();
-        List<String> tips = new ArrayList<>();
-        List<BigDecimal> values = new ArrayList<>();
-        for (Point p : points) {
-            labels.add(p.xLabel());
-            tips.add(p.label());
-            values.add(p.main());
-        }
-        return new ChartSpec(locale.toLanguageTag(), labels, tips, null,
-                List.of(new ChartSpec.Series("main", label, "bar", "left", "brand", values, false, false, false)), new ChartSpec.Axis(true, 0, "kcal"), null, null, false);
+    /**
+     * Il grafico del bilancio: la principale e' il bilancio (linea col segno, asse sinistro che include sempre lo zero: sopra surplus, sotto deficit; i
+     * giorni senza bilancio restano buchi, non si uniscono) e il confronto e' quello di peso e giro vita (apporto a barre, consumo tratteggiato, asse destro).
+     */
+    static ChartSpec balance(List<Point> points, Overlay overlay, String label, String overlayLabel, Locale locale, String extraLabel) {
+        return build(points, overlay, overlayLabel, locale, extraLabel, mains -> new ChartSpec.Series("main", label, "line", "left", "brand", mains, false, true, false),
+                new ChartSpec.Axis(true, 0, "kcal"), "kcal");
     }
 
     static ChartSpec of(List<Point> points, Overlay overlay, String mainLabel, String overlayLabel, Locale locale) {
@@ -51,6 +47,12 @@ final class OverlayChart {
     /** Come sopra, con le unita' scritte sui numeri dei due assi (kg, cm, kcal...): senza, «400» non dice che cosa misura. */
     static ChartSpec of(List<Point> points, Overlay overlay, String mainLabel, String overlayLabel, Locale locale, String mainUnit, String overlayUnit,
                     String extraLabel) {
+        return build(points, overlay, overlayLabel, locale, extraLabel, mains -> new ChartSpec.Series("main", mainLabel, "line", "left", "brand", mains, false, true, true),
+                new ChartSpec.Axis(false, 1, mainUnit), overlayUnit);
+    }
+
+    private static ChartSpec build(List<Point> points, Overlay overlay, String overlayLabel, Locale locale, String extraLabel,
+                                   Function<List<BigDecimal>, ChartSpec.Series> mainSeries, ChartSpec.Axis left, String overlayUnit) {
         List<String> labels = new ArrayList<>();
         List<String> tips = new ArrayList<>();
         List<BigDecimal> mains = new ArrayList<>();
@@ -66,7 +68,7 @@ final class OverlayChart {
         boolean hasOverlay = overlay != Overlay.NONE
                 && (overlays.stream().anyMatch(v -> v != null) || overlay == Overlay.FLOW && extras.stream().anyMatch(v -> v != null));
         List<ChartSpec.Series> series = new ArrayList<>();
-        series.add(new ChartSpec.Series("main", mainLabel, "line", "left", "brand", mains, false, true, true));
+        series.add(mainSeries.apply(mains));
         if (hasOverlay && (overlay != Overlay.FLOW || overlays.stream().anyMatch(v -> v != null))) {
             boolean bars = overlay != Overlay.LINE;
             series.add(new ChartSpec.Series("overlay", overlayLabel, bars ? "bar" : "line", "right", bars ? "line" : "muted", overlays, !bars, false, !bars));
@@ -75,7 +77,7 @@ final class OverlayChart {
             series.add(new ChartSpec.Series("extra", extraLabel, "line", "right", "ink", extras, true, false, false));
         }
         boolean zero = overlay != Overlay.LINE;
-        return new ChartSpec(locale.toLanguageTag(), labels, tips, null, series, new ChartSpec.Axis(false, 1, mainUnit),
+        return new ChartSpec(locale.toLanguageTag(), labels, tips, null, series, left,
                 hasOverlay ? new ChartSpec.Axis(zero, zero ? 0 : 1, overlayUnit) : null, null, hasOverlay);
     }
 }

@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<!-- Il corpo della pagina «Corpo» (pagina intera e risposta htmx dei chip). Variabili: window, windows, metric, kcalParam, kcalLinks, showIntake, showBalance, kcalModes, hasBurned, cardios, cards, cardio, weekly, hasKcal, hasData. -->
+<!-- Il corpo della pagina «Corpo» (pagina intera e risposta htmx dei chip). Variabili: window, windows, metric, kcalParam, kcalLinks, showIntake, kcalModes, hasBurned, cardios, cards, cardio, weekly, hasKcal, hasData. -->
 <div th:fragment="panel" id="body-panel" class="flex flex-col gap-4">
     <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         <th:block th:each="w : ${windows}">
@@ -10,7 +10,7 @@
         </th:block>
     </div>
 
-    <!-- Voci includibili/escludibili ognuna da sola: apporto, consumo (sovrapposti a peso e giro vita) e bilancio (grafico a parte). -->
+    <!-- Voci includibili/escludibili ognuna da sola: apporto e consumo, sovrapposti a peso, giro vita e bilancio (che si vedono sempre). -->
     <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         <th:block th:each="k : ${kcalModes}">
             <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${window},metric=${metric},kcal=${kcalLinks.get(k.key)})}, text=${k.label}, selected=${k.selected}, hxTarget='#body')}">Apporto e consumo</a>
@@ -29,9 +29,9 @@
                 <div th:replace="~{fragments/app/overlay-chart :: overlay(card=${c}, id=${'body-chart-' + i.index})}"></div>
             </th:block>
             <p th:if="${hasKcal and showIntake}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.kcal.note}">Barre: apporto.</p>
-            <p th:if="${showBalance}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.balance.note}">Bilancio.</p>
-            <p th:if="${(kcalParam != 'none') and !hasBurned}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.burned.none}">Nessun consumo.</p>
-            <p th:if="${!hasKcal and (showIntake or showBalance)}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.kcal.none}">Nessun apporto registrato.</p>
+            <p class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.balance.note}">Bilancio.</p>
+            <p th:if="${!hasBurned}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.burned.none}">Nessun consumo.</p>
+            <p th:if="${!hasKcal}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.kcal.none}">Nessun apporto registrato.</p>
         </div>
     </th:block>
 

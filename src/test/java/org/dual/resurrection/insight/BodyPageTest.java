@@ -76,16 +76,16 @@ class BodyPageTest {
     }
 
     @Test
-    void everyKcalItemCanBeIncludedOrExcludedOnItsOwn() throws Exception {
+    void balanceIsAlwaysShownAndIntakeAndBurnedAreIncludedOrExcludedOnTheirOwn() throws Exception {
         importDays();
 
         String both = mockMvc.perform(get("/body")).andReturn().getResponse().getContentAsString();
         String none = mockMvc.perform(get("/body").param("kcal", "none")).andReturn().getResponse().getContentAsString();
-        String balance = mockMvc.perform(get("/body").param("kcal", "balance")).andReturn().getResponse().getContentAsString();
+        String legacy = mockMvc.perform(get("/body").param("kcal", "balance")).andReturn().getResponse().getContentAsString();
 
-        assertThat(both).contains("Apporto", "Consumo", "Bilancio", "Nessun consumo da Apple Health").doesNotContain("Bilancio (kcal)");
-        assertThat(none).contains("kcal=intake", "kcal=burned", "kcal=balance").doesNotContain("apporto (kcal)", "consumo (kcal)", "Bilancio (kcal)");
-        assertThat(balance).contains("Bilancio (kcal)").doesNotContain("apporto (kcal)", "consumo (kcal)");
+        assertThat(both).contains("Apporto", "Consumo", "Bilancio (kcal)", "Nessun consumo da Apple Health").doesNotContain("kcal=balance");
+        assertThat(none).contains("Bilancio (kcal)", "kcal=intake", "kcal=burned").doesNotContain("kcal=balance", "apporto (kcal)", "consumo (kcal)");
+        assertThat(legacy).contains("Bilancio (kcal)").doesNotContain("apporto (kcal)", "consumo (kcal)");
     }
 
     @Test

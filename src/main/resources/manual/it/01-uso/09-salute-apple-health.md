@@ -43,6 +43,8 @@ Nella scheda **Carico di allenamento** di Andamento trovi due grafici: il carico
 
 La pagina **Corpo** (scheda «Corpo» di Andamento) mostra peso e giro vita con l'**apporto calorico** sovrapposto: la linea piena è il dato di salute (asse sinistro), le barre tenui sono le calorie medie per giorno registrato (asse destro). Un giorno senza pasti registrati non ha barra, non è «zero»; oggi, ancora in corso, non è contato. Peso e giro vita si misurano ogni tanto: i punti noti sono uniti da una linea. Su 182 giorni ogni punto è la media di una settimana.
 
+Sotto c'è sempre il grafico del **Bilancio**: la linea è il bilancio calorico medio, sopra lo zero surplus e sotto deficit; i giorni senza bilancio restano vuoti. Con i chip **Apporto** e **Consumo** scegli che cosa sovrapporre a tutti e tre i grafici, ognuno per conto suo: l'apporto sono le barre tenui, il consumo (attivo più a riposo) la linea tratteggiata, entrambi sull'asse destro in kcal.
+
 Sotto, **Cuore e respiro**: frequenza cardiaca a riposo e camminando, HRV, VO2 max e respiro, una alla volta, con il **peso** a confronto (linea tratteggiata, asse destro). Se due linee vanno insieme non significa che una causi l'altra.
 
 Il giro vita e le metriche cardio arrivano dallo stesso export (`waist_circumference`, `resting_heart_rate`, `walking_heart_rate_average`, `heart_rate_variability`, `vo2_max`, `respiratory_rate`). Nei giorni con più campioni si usa la media, per giro vita e VO2 max l'ultimo valore del giorno.

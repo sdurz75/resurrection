@@ -1,6 +1,7 @@
 package org.dual.resurrection.insight.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -55,5 +56,22 @@ class OverlayChartTest {
         assertThat(c.hasData("main")).isFalse();
         assertThat(c.series().get(1).dashed()).isTrue();
         assertThat(c.json()).contains("\"values\":[null,null]");
+    }
+
+    @Test
+    void theBalanceChartCarriesIntakeAndBurnedLikeWeightAndWaist() {
+        List<OverlayChart.Point> points = List.of(new OverlayChart.Point("1/12", new BigDecimal("-200"), new BigDecimal("1900"), "t", new BigDecimal("2100")),
+                new OverlayChart.Point("2/12", null, null, "t", null));
+
+        ChartSpec chart = OverlayChart.balance(points, OverlayChart.Overlay.FLOW, "Bilancio (kcal)", "apporto (kcal)", Locale.ITALY, "consumo (kcal)");
+        ChartSpec alone = OverlayChart.balance(points, OverlayChart.Overlay.NONE, "Bilancio (kcal)", "apporto (kcal)", Locale.ITALY, "consumo (kcal)");
+
+        assertThat(chart.series()).extracting(ChartSpec.Series::id, ChartSpec.Series::type).containsExactly(tuple("main", "line"), tuple("overlay", "bar"),
+                tuple("extra", "line"));
+        assertThat(chart.left().zeroBased()).isTrue();
+        assertThat(chart.right()).isNotNull();
+        assertThat(chart.series().get(0).spanGaps()).isFalse();
+        assertThat(alone.series()).extracting(ChartSpec.Series::id).containsExactly("main");
+        assertThat(alone.right()).isNull();
     }
 }

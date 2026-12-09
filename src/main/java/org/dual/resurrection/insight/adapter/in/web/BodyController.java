@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * Il corpo nel tempo ({@code /body}): peso e giro vita con l'apporto calorico dei giorni registrati sovrapposto (barre tenui, asse destro), e a parte le
+ * Il corpo nel tempo ({@code /body}): peso, giro vita e bilancio calorico con apporto (barre tenui) e consumo (tratteggio) sovrapposti sull'asse destro, e a parte le
  * metriche cardio-respiratorie (una alla volta, scelta coi chip) con il peso a confronto. Finestre di 30, 90 o 182 giorni; oltre 90 giorni i punti sono
  * medie di settimana (altrimenti l'apporto giornaliero e' solo rumore). Dati sanitari: nessun valore finisce nei log, negli eventi o nella chat.
  */
@@ -51,18 +51,18 @@ public class BodyController {
     }
 
     /**
-     * Che cosa mostrare oltre a peso e giro vita, ognuno includibile/escludibile da solo: l'apporto (barre), il consumo (linea tratteggiata, stesso asse) e il
-     * bilancio apporto - consumo (grafico a parte: sta attorno allo zero, non alla scala delle kcal assolute). Parametro {@code kcal}: elenco separato da
-     * virgole ({@code none} = niente; assente = apporto e consumo).
+     * Che cosa sovrapporre a peso, giro vita e bilancio (che si vedono sempre), ognuno includibile/escludibile da solo: l'apporto (barre) e il consumo (linea
+     * tratteggiata, stesso asse destro). Parametro {@code kcal}: elenco separato da virgole ({@code none} = niente; assente = apporto e consumo; voci
+     * sconosciute, come il vecchio {@code balance}, ignorate).
      */
-    record Kcal(boolean intake, boolean burned, boolean balance) {
+    record Kcal(boolean intake, boolean burned) {
 
         static Kcal parse(String value) {
             if (value == null || value.isBlank() || value.equalsIgnoreCase("true") || value.equalsIgnoreCase("flow")) {
-                return new Kcal(true, true, false);
+                return new Kcal(true, true);
             }
             List<String> parts = List.of(value.toLowerCase(Locale.ROOT).split(","));
-            return new Kcal(parts.contains("intake"), parts.contains("burned"), parts.contains("balance"));
+            return new Kcal(parts.contains("intake"), parts.contains("burned"));
         }
 
         String param() {
@@ -73,14 +73,11 @@ public class BodyController {
             if (burned) {
                 on.add("burned");
             }
-            if (balance) {
-                on.add("balance");
-            }
             return on.isEmpty() ? "none" : String.join(",", on);
         }
 
         Kcal toggled(String which) {
-            return new Kcal(intake != which.equals("intake"), burned != which.equals("burned"), balance != which.equals("balance"));
+            return new Kcal(intake != which.equals("intake"), burned != which.equals("burned"));
         }
     }
 
@@ -115,16 +112,16 @@ public class BodyController {
         BodyMetric cardio = BodyMetric.parseCardio(metric);
         int bucket = window >= WEEKLY_FROM ? 7 : 1;
 
+        // lo stesso confronto (apporto, consumo) su peso, giro vita e bilancio
+        Function<LocalDate, BigDecimal> eaten = view.intake() ? intake::get : d -> null;
+        Function<LocalDate, BigDecimal> burned = view.burned() ? d -> d.equals(today) ? null : energy.expenditure().get(d) : null;
+        OverlayChart.Overlay flow = view.intake() || view.burned() ? OverlayChart.Overlay.FLOW : OverlayChart.Overlay.NONE;
+        String flowAxis = view.intake() ? "body.axis.kcal" : "body.axis.burned";
         List<Card> body = new ArrayList<>();
         for (BodyMetric m : List.of(BodyMetric.WEIGHT, BodyMetric.WAIST)) {
-            boolean flow = view.intake() || view.burned();
-            body.add(card(m, from, today, bucket, healthDays, view.intake() ? intake::get : d -> null,
-                    view.burned() ? d -> d.equals(today) ? null : energy.expenditure().get(d) : null,
-                    flow ? OverlayChart.Overlay.FLOW : OverlayChart.Overlay.NONE, view.intake() ? "body.axis.kcal" : "body.axis.burned", locale));
+            body.add(card(m, from, today, bucket, healthDays, eaten, burned, flow, flowAxis, locale));
         }
-        if (view.balance()) {
-            body.add(balanceCard(energy, from, today, bucket, locale));
-        }
+        body.add(balanceCard(energy, from, today, bucket, eaten, burned, flow, flowAxis, locale));
         Function<LocalDate, BigDecimal> weight = d -> healthDays.get(d) == null ? null : healthDays.get(d).getWeightKg();
         Card cardioCard = card(cardio, from, today, bucket, healthDays, weight, null, OverlayChart.Overlay.LINE, "body.axis.weight", locale);
 
@@ -148,14 +145,11 @@ public class BodyController {
         model.addAttribute("hasKcal", !intake.isEmpty());
         model.addAttribute("kcalParam", view.param());
         model.addAttribute("showIntake", view.intake());
-        model.addAttribute("showBalance", view.balance());
         model.addAttribute("hasBurned", !energy.expenditure().isEmpty());
         model.addAttribute("kcalModes", List.of(new Choice("intake", messages.get("body.kcal.mode.intake"), view.intake()),
-                new Choice("burned", messages.get("body.kcal.mode.burned"), view.burned()),
-                new Choice("balance", messages.get("body.kcal.mode.balance"), view.balance())));
+                new Choice("burned", messages.get("body.kcal.mode.burned"), view.burned())));
         // l'indirizzo di ogni chip e' l'insieme attuale con quella voce invertita
-        model.addAttribute("kcalLinks", Map.of("intake", view.toggled("intake").param(), "burned", view.toggled("burned").param(),
-                "balance", view.toggled("balance").param()));
+        model.addAttribute("kcalLinks", Map.of("intake", view.toggled("intake").param(), "burned", view.toggled("burned").param()));
         model.addAttribute("hasData", healthDays.values().stream().anyMatch(d -> BodyMetric.WEIGHT.of(d) != null || BodyMetric.WAIST.of(d) != null
                 || d.getRestingHr() != null || d.getHrvMs() != null || d.getVo2Max() != null || d.getRespRate() != null || d.getWalkingHr() != null));
         return "body".equals(htmxTarget) ? "fragments/app/body :: panel" : "app/body";
@@ -175,15 +169,21 @@ public class BodyController {
         return new Card(title, metric.unit(), rightLabel, summary, chart, title + (summary.isEmpty() ? "" : ": " + summary));
     }
 
-    /** Il bilancio apporto - consumo (medio per bucket): barre sopra (surplus) e sotto (deficit) lo zero; vuoto dove manca l'apporto o il consumo che conta. */
-    private Card balanceCard(EnergyBalance energy, LocalDate from, LocalDate to, int bucket, Locale locale) {
+    /**
+     * Il bilancio apporto - consumo (medio per bucket): linea sopra (surplus) e sotto (deficit) lo zero, vuota dove manca l'apporto o il consumo che conta; con
+     * lo stesso confronto di peso e giro vita (apporto a barre, consumo tratteggiato, asse destro).
+     */
+    private Card balanceCard(EnergyBalance energy, LocalDate from, LocalDate to, int bucket, Function<LocalDate, BigDecimal> overlay,
+                             Function<LocalDate, BigDecimal> extra, OverlayChart.Overlay kind, String axisKey, Locale locale) {
         Function<LocalDate, BigDecimal> balance = energy.balance()::get;
-        List<OverlayChart.Point> points = points(from, to, bucket, balance, d -> null, null, "kcal", OverlayChart.Overlay.NONE, true, locale);
+        Function<LocalDate, BigDecimal> ov = kind == OverlayChart.Overlay.NONE ? d -> null : overlay;
+        List<OverlayChart.Point> points = points(from, to, bucket, balance, ov, extra, "kcal", kind, true, locale);
         String title = messages.get("body.balance.title") + " (kcal)";
-        ChartSpec chart = OverlayChart.balance(points, title, locale);
+        ChartSpec chart = OverlayChart.balance(points, kind, title, messages.get(axisKey), locale, messages.get("body.axis.burned"));
+        String rightLabel = chart.hasAxis("right") ? messages.get(axisKey) : "";
         String summary = energy.averageBalance() == null ? ""
                 : messages.get("body.balance.summary", (energy.averageBalance().signum() > 0 ? "+" : "") + Numbers.kcal(energy.averageBalance(), locale), energy.balanceDays());
-        return new Card(title, "kcal", "", summary, chart, title + (summary.isEmpty() ? "" : ": " + summary));
+        return new Card(title, "kcal", rightLabel, summary, chart, title + (summary.isEmpty() ? "" : ": " + summary));
     }
 
     /** I bucket dal piu' vecchio: l'ultimo finisce a {@code to}; il valore e' la media dei giorni che hanno il dato. */
