@@ -345,7 +345,7 @@ class PagesRenderingTests {
 
         // pagina intera: filtro (campo di ricerca) e creazione (dialog col suo campo) sono distinti; 12 per pagina, quindi la paginazione c'e'
         String page = mockMvc.perform(get("/meals")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(page).contains("id=\"meals-q\"", "id=\"meal-name\"", "id=\"meals-results\"", "Nuovo pasto", "Pasto 01", "aria-label=\"Paginazione\"")
+        assertThat(page).contains("id=\"meals-q\"", "id=\"meal-name\"", "id=\"meals-results\"", "Nuovo pasto", "Pasto 01", "aria-label=\"Paginazione\"", "nth-child(even)", "nessun cibo", "0 kcal", "aria-label=\"Modifica\"", "href=\"/meals/")
                 .doesNotContain("Pasto 13", "Zuppa");
         assertThat(mockMvc.perform(get("/meals").param("page", "2")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
                 .contains("Pasto 13", "Zuppa").doesNotContain("Pasto 01");
