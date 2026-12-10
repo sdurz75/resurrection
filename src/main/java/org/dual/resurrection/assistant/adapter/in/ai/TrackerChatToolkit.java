@@ -225,7 +225,7 @@ public class TrackerChatToolkit implements IChatToolkit {
     @Tool(description = "The totals (kcal, protein, carbs, fat, saturated fat) and the entries of a day (each with its entry id #n), plus the daily goals and what is left. Read-only and free.")
     public String daySummary(@ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day) {
         try {
-            LocalDate date = TurnMoment.day(day, intake.today());
+            LocalDate date = TurnMoment.readDay(day, intake.today());
             return summary(date) + "\n" + DayFacts.goalsAndRemaining(goals.current(), intake.totals(date));
         } catch (IllegalArgumentException e) {
             return e.getMessage() + NO_RETRY;
@@ -243,8 +243,8 @@ public class TrackerChatToolkit implements IChatToolkit {
                                 @ToolParam(description = "Last day: 'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String to) {
         try {
             LocalDate today = intake.today();
-            LocalDate end = TurnMoment.day(to, today);
-            LocalDate start = from == null || from.isBlank() ? end.minusDays(6) : TurnMoment.day(from, today);
+            LocalDate end = TurnMoment.readDay(to, today);
+            LocalDate start = from == null || from.isBlank() ? end.minusDays(6) : TurnMoment.readDay(from, today);
             WindowAnalysis a = analysis.analyze(start, end);
             GoalTargets g = goals.current();
             StringBuilder out = new StringBuilder("Period " + a.from() + " to " + a.to() + ": " + a.daysLogged() + " of " + a.days().size()

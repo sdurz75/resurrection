@@ -48,6 +48,15 @@ class TurnMomentTest {
     }
 
     @Test
+    void readingHasNoLowerBoundButNeverTheFuture() {
+        assertThat(TurnMoment.readDay("2026-07-01", TODAY)).isEqualTo(LocalDate.of(2026, 7, 1));
+        assertThat(TurnMoment.readDay("yesterday", TODAY)).isEqualTo(TODAY.minusDays(1));
+        assertThat(TurnMoment.readDay(null, TODAY)).isEqualTo(TODAY);
+        assertThatThrownBy(() -> TurnMoment.readDay(TODAY.plusDays(1).toString(), TODAY)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> TurnMoment.readDay("ieri", TODAY)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void partsUseTheConfiguredRegistrationHours() {
         DayParts custom = new DayParts(java.util.List.of(new DayParts.Part("morning", java.time.LocalTime.of(5, 0), java.time.LocalTime.of(7, 30)),
                 new DayParts.Part("lunch", java.time.LocalTime.of(12, 0), java.time.LocalTime.of(12, 30)), new DayParts.Part("afternoon", java.time.LocalTime.of(16, 0), java.time.LocalTime.of(16, 30)),

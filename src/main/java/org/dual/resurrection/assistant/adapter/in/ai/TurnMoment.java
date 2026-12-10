@@ -48,11 +48,15 @@ final class TurnMoment {
         return at;
     }
 
-    /** Solo il giorno, con gli stessi limiti di {@link #resolve}. */
-    static LocalDate day(String day, LocalDate today) {
+    /**
+     * Un giorno per una LETTURA (daySummary, analyzePeriod): nessun limite all'indietro, perche' i {@link #MAX_DAYS_BACK} sono il tetto per
+     * SCRIVERE nel diario, non per leggerlo; la lunghezza di un periodo la limita il servizio di analisi ({@code IIntakeAnalysis#MAX_DAYS}).
+     * Solo il futuro e' rifiutato.
+     */
+    static LocalDate readDay(String day, LocalDate today) {
         LocalDate date = parseDay(day, today);
-        if (date.isAfter(today) || date.isBefore(today.minusDays(MAX_DAYS_BACK))) {
-            throw new IllegalArgumentException("The day must be between " + today.minusDays(MAX_DAYS_BACK) + " and today.");
+        if (date.isAfter(today)) {
+            throw new IllegalArgumentException("The day cannot be after today (" + today + ").");
         }
         return date;
     }
