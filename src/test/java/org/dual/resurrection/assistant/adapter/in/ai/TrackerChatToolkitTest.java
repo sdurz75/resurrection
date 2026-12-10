@@ -260,7 +260,7 @@ class TrackerChatToolkitTest {
         String answer = toolkit.analyzePeriod(null, null);
 
         assertThat(answer).contains("1 of 7 days logged", "current streak 1 days", "250 kcal", "Pane integrale", "no goals");
-        assertThat(toolkit.analyzePeriod("2026-01-01", "yesterday")).contains("must be between");
+        assertThat(toolkit.analyzePeriod(intake.today().minusDays(400).toString(), "yesterday")).contains("Invalid period");
     }
 
     @Test

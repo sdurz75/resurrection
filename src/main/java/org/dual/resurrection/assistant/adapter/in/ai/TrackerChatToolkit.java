@@ -47,8 +47,10 @@ import org.dual.resurrection.health.domain.EnergyBalance;
 import org.dual.resurrection.health.domain.CorrectionMode;
 import org.dual.resurrection.health.domain.ExpenditureCorrection;
 import org.dual.resurrection.health.domain.WatchCalibration;
+import org.dual.resurrection.health.domain.WeightEnergyLink;
 import org.dual.resurrection.health.port.in.IWatchCalibration;
 import org.dual.resurrection.health.port.in.IHealth;
+import org.dual.resurrection.health.port.in.IWeightEnergy;
 import org.dual.resurrection.intake.domain.DayTotals;
 import org.dual.resurrection.intake.domain.FoodShare;
 import org.dual.resurrection.intake.domain.WindowAnalysis;
@@ -106,11 +108,13 @@ public class TrackerChatToolkit implements IChatToolkit {
     private final IDayParts dayParts;
     private final IUserZone userZone;
     private final IWatchCalibration calibration;
+    private final IWeightEnergy weightEnergy;
 
     public TrackerChatToolkit(IFoods foods, IMeals meals, IIntakeLog intake, IIntakeAnalysis analysis, IGoals goals, IHealth health, IProposals proposals,
                               IPhotoReader photos, ISystemEvents systemEvents, Messages messages, ObjectProvider<IChatAttachments> attachments, IDayParts dayParts,
-                              IUserZone userZone, IWatchCalibration calibration) {
+                              IUserZone userZone, IWatchCalibration calibration, IWeightEnergy weightEnergy) {
         this.calibration = calibration;
+        this.weightEnergy = weightEnergy;
         this.health = health;
         this.foods = foods;
         this.analysis = analysis;
@@ -381,6 +385,87 @@ public class TrackerChatToolkit implements IChatToolkit {
         } catch (RuntimeException e) {
             return failure("watchCalibration", e);
         }
+    }
+
+    /** Periodo predefinito di {@code weightVsCalories}: 12 settimane, il minimo per una correlazione settimanale con qualche coppia. */
+    private static final int WEIGHT_LINK_DEFAULT_DAYS = 84;
+
+    @Tool(description = "How the user's body weight follows the calories they eat over a period of weeks: the weight trend (kg per week, robust to water and "
+            + "wrong weigh-ins), the average intake, what the trend says the energy balance really was against the diary minus the raw Apple Watch burn "
+            + "(the gap is the combined error of diary and watch), and a weekly correlation between intake and weight change, with the weight change per "
+            + "+100 kcal a day. Needs weeks of weigh-ins (Apple Health) and diary; otherwise it says what is missing. Read-only and free. Use it for "
+            + "'does my weight follow what I eat', 'why am I not losing', 'is my deficit working'. Today is never included. Report the numbers as given, "
+            + "do not recompute them; a correlation is never proof of cause, say so when it matters.")
+    public String weightVsCalories(@ToolParam(description = "First day: 'today', 'yesterday' or YYYY-MM-DD; empty = 83 days before the last day (12 weeks)",
+                                           required = false) String from,
+                                   @ToolParam(description = "Last day: 'today', 'yesterday' or YYYY-MM-DD; empty = today (today itself is left out)",
+                                           required = false) String to) {
+        try {
+            LocalDate today = intake.today();
+            LocalDate end = TurnMoment.readDay(to, today);
+            LocalDate start = from == null || from.isBlank() ? end.minusDays(WEIGHT_LINK_DEFAULT_DAYS - 1L) : TurnMoment.readDay(from, today);
+            WeightEnergyLink.Result r = weightEnergy.link(start, end);
+            if (r.trendGap() == WeightEnergyLink.Gap.NO_COMPLETE_DAYS) {
+                return "No complete day in this period (today is still in progress and is never included).";
+            }
+            StringBuilder out = new StringBuilder("Period " + r.from() + " to " + r.to() + ": " + r.loggedDays() + " days logged in the diary"
+                    + (r.meanIntake() == null ? " (too few for an average; at least " + WeightEnergyLink.MIN_LOGGED_DAYS + " needed)"
+                    : ", average intake " + Math.round(r.meanIntake()) + " kcal per logged day") + ".\n");
+            WeightEnergyLink.Trend t = r.trend();
+            if (t == null) {
+                out.append("Weight trend: not available, ").append(linkGapText(r.trendGap())).append('\n');
+            } else {
+                out.append(String.format(Locale.ROOT, "Weight trend: %+.2f kg per week (95%% band %+.2f to %+.2f) from %d weigh-ins over %d days (%d dropped as "
+                                + "wrong readings).%n", t.kgPerWeek(), t.kgPerWeek() - 1.96 * t.standardError(), t.kgPerWeek() + 1.96 * t.standardError(),
+                        t.weighIns(), t.spanDays(), t.rejected()));
+            }
+            WeightEnergyLink.Balance b = r.balance();
+            if (b != null) {
+                out.append(String.format(Locale.ROOT, "Energy balance, %d days with diary and watch: the trend implies %+d kcal per day (+/- %d), the diary minus "
+                                + "the raw watch burn (average %d kcal) says %+d kcal per day; the gap of %+d kcal per day is the combined error of diary and "
+                                + "watch (see watchCalibration for the correction).%n", b.days(), Math.round(b.impliedByWeight()),
+                        Math.round(b.impliedUncertainty()), Math.round(b.meanBurn()), Math.round(b.recorded()), Math.round(b.gap())));
+            } else if (t != null) {
+                out.append("Energy balance: not compared, too few days with both the diary and the watch burn.\n");
+            }
+            WeightEnergyLink.Correlation c = r.correlation();
+            if (c == null) {
+                out.append("Weekly correlation: not available, ").append(linkGapText(r.correlationGap())).append('\n');
+            } else {
+                out.append(String.format(Locale.ROOT, "Weekly correlation between average intake and weight change: Spearman %+.2f over %d pairs of "
+                        + "consecutive weeks (%s).", c.spearman(), c.pairs(), correlationText(c)));
+                if (c.kgPerWeekPer100Kcal() != null) {
+                    out.append(String.format(Locale.ROOT, " Weight change %+.2f kg per week for each +100 kcal a day of intake; if energy were the only thing "
+                            + "moving the weight, about %+.2f.", c.kgPerWeekPer100Kcal(), 100 * 7 / r.kcalPerKg()));
+                }
+                out.append('\n');
+            }
+            return out.append("Caveats: over a few weeks water, glycogen and food missing from the diary move the weight as much as calories do. "
+                    + "Days the user marked incomplete are left out.").toString();
+        } catch (IllegalArgumentException e) {
+            return e.getMessage() + NO_RETRY;
+        } catch (IntakeRejectedException e) {
+            return refused(e.messageKey());
+        } catch (RuntimeException e) {
+            return failure("weightVsCalories", e);
+        }
+    }
+
+    private static String linkGapText(WeightEnergyLink.Gap gap) {
+        return switch (gap) {
+            case NO_COMPLETE_DAYS -> "no complete day in the period.";
+            case FEW_WEIGH_INS -> "too few good weigh-ins (at least " + WeightEnergyLink.MIN_WEIGH_INS + " are needed).";
+            case SHORT_WEIGHT_SPAN -> "the weigh-ins cover less than " + WeightEnergyLink.MIN_SPAN_DAYS + " days.";
+            case FEW_LOGGED_DAYS -> "too few days logged in the diary (at least " + WeightEnergyLink.MIN_LOGGED_DAYS + " are needed).";
+            case FEW_WEEKS -> "fewer than " + WeightEnergyLink.MIN_PAIRS + " pairs of consecutive weeks have both enough diary days ("
+                    + WeightEnergyLink.MIN_WEEK_LOGGED_DAYS + "+) and weigh-ins (" + WeightEnergyLink.MIN_WEEK_WEIGH_INS + "+); a longer period may help.";
+        };
+    }
+
+    private static String correlationText(WeightEnergyLink.Correlation c) {
+        double r = Math.abs(c.spearman());
+        String strength = r < 0.3 ? "weak or none" : r < 0.6 ? "moderate" : "strong";
+        return strength + (c.pairs() < 10 ? ", tentative: few weeks" : "");
     }
 
     private static String gapText(WatchCalibration.Gap gap) {

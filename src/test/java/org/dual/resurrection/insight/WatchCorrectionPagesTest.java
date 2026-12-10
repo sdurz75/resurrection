@@ -208,6 +208,37 @@ class WatchCorrectionPagesTest {
         assertThat(toolkit.watchCalibration()).contains("No estimate:", "never corrected").doesNotContain("Factor");
     }
 
+    /**
+     * Peso e calorie: con questo storico (orologio 2760 contro 2400 veri, diario 1900, peso che scende di 500 kcal al giorno) il peso dice -500 kcal al
+     * giorno, i registri -860: lo scarto e' l'errore combinato. Con l'apporto sempre uguale non c'e' nulla da correlare fra settimane.
+     */
+    @Test
+    void theChatCanReadHowTheWeightFollowsTheCalories() {
+        importHistory(true);
+
+        String answer = toolkit.weightVsCalories(null, null);
+
+        assertThat(answer).contains("70 days logged in the diary", "average intake 1900 kcal", "Weight trend: -0.4", "kg per week",
+                "the trend implies -5", "the diary minus the raw watch burn (average 2760 kcal) says -860 kcal per day", "Weekly correlation: not available",
+                "Caveats:");
+    }
+
+    @Test
+    void theWeightLinkNeedsTheDiaryAndSaysWhatIsMissing() {
+        importHistory(false);
+
+        String answer = toolkit.weightVsCalories(null, null);
+
+        assertThat(answer).contains("0 days logged in the diary", "too few for an average", "Weight trend: -0.4", "Energy balance: not compared",
+                "Weekly correlation: not available, too few days logged");
+    }
+
+    @Test
+    void theWeightLinkRefusesAPeriodTheDiaryRefuses() {
+        assertThat(toolkit.weightVsCalories("2020-01-01", "yesterday")).containsAnyOf("Refused", "must be between");
+        assertThat(toolkit.weightVsCalories("today", "today")).contains("No complete day");
+    }
+
     /** I link della scheda e delle pagine del manuale portano alle sezioni giuste. */
     @Test
     void theManualHasTheSectionsTheLinksPointTo() throws Exception {
