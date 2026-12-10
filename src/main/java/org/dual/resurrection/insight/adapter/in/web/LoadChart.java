@@ -26,14 +26,14 @@ final class LoadChart {
 
     static ChartSpec bars(List<Point> points, String loadLabel, BigDecimal burned, String burnedLabel, Locale locale) {
         List<ChartSpec.Series> series = new ArrayList<>();
-        series.add(new ChartSpec.Series("main", loadLabel, "bar", "left", "brand", values(points, false), false, false, false));
+        series.add(new ChartSpec.Series("main", loadLabel, "bar", "left", "brand", values(points, false), false, false));
         return build(points, series, burned, burnedLabel, locale);
     }
 
     static ChartSpec rolling(List<Point> points, String acuteLabel, String chronicLabel, BigDecimal burned, String burnedLabel, Locale locale) {
         List<ChartSpec.Series> series = new ArrayList<>();
-        series.add(new ChartSpec.Series("main", acuteLabel, "line", "left", "brand", values(points, false), false, false, false));
-        series.add(new ChartSpec.Series("chronic", chronicLabel, "line", "left", "muted", values(points, true), false, false, false));
+        series.add(new ChartSpec.Series("main", acuteLabel, "line", "left", "brand", values(points, false), false, false));
+        series.add(new ChartSpec.Series("chronic", chronicLabel, "line", "left", "muted", values(points, true), false, false));
         return build(points, series, burned, burnedLabel, locale);
     }
 
@@ -45,7 +45,7 @@ final class LoadChart {
             tips.add(p.label());
         }
         if (burned != null) {
-            series.add(new ChartSpec.Series("burned", burnedLabel, "line", "right", "ink", Collections.nCopies(points.size(), burned), true, false, true));
+            series.add(new ChartSpec.Series("burned", burnedLabel, "line", "right", "ink", Collections.nCopies(points.size(), burned), true, true));
         }
         boolean fractions = series.stream().filter(s -> !s.id().equals("burned")).flatMap(s -> s.values().stream())
                 .anyMatch(v -> v != null && v.abs().compareTo(BigDecimal.TEN) < 0 && v.stripTrailingZeros().scale() > 0);

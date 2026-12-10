@@ -39,7 +39,7 @@ final class BarChart {
         }
         boolean fractions = values.stream().anyMatch(v -> v != null && v.abs().compareTo(BigDecimal.TEN) < 0 && v.stripTrailingZeros().scale() > 0);
         return new ChartSpec(locale.toLanguageTag(), labels, tips, links,
-                List.of(new ChartSpec.Series("main", seriesLabel, "bar", "left", "brand", values, false, false, false)),
+                List.of(new ChartSpec.Series("main", seriesLabel, "bar", "left", "brand", values, false, false)),
                 new ChartSpec.Axis(true, fractions ? 1 : 0), null, reference == null ? null : new ChartSpec.Reference(reference, referenceLabel), false,
                 average == null ? null : new ChartSpec.Reference(average, averageLabel));
     }

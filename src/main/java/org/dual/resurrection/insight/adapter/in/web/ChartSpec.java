@@ -27,7 +27,7 @@ record ChartSpec(String locale, List<String> labels, List<String> tips, List<Str
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     /** {@code type}: {@code bar} o {@code line}; {@code axis}: {@code left} o {@code right}. */
-    record Series(String id, String label, String type, String axis, String tone, List<BigDecimal> values, boolean dashed, boolean points, boolean spanGaps) {
+    record Series(String id, String label, String type, String axis, String tone, List<BigDecimal> values, boolean dashed, boolean spanGaps) {
     }
 
     /** {@code zeroBased}: la scala parte da zero (quantita' cumulabili), altrimenti si adatta ai dati (il peso); {@code decimals}: cifre dei numeri dell'asse; {@code unit}: unita' scritta accanto a ogni numero (opzionale). */

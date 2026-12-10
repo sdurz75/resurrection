@@ -11,7 +11,7 @@ spring:
       # Niente ricerca semantica (decisione del 2026-11-26): nessun modello di embedding, nessuna chiamata remota per indicizzare.
       embedding: none
 
-# Ricerca web della chat (Tavily, chiave HX_AI_TAVILY_API_KEY nel .env): risultati dall'Italia e in italiano, per cibi e prodotti venduti qui.
+# Ricerca web della chat (Tavily, hexa-module-tavily, chiave HX_TAVILY_API_KEY nel .env): risultati dall'Italia e in italiano, per cibi e prodotti venduti qui.
 tavily:
   country: italy
   language: it
@@ -45,10 +45,6 @@ app:
     prior-sd: 0.15
     min-factor: 0.70
     max-factor: 1.30
-  layout:
-    # Navigazione: top (barra in alto; su mobile la barra in basso e il menu account, se l'app dichiara voci con ILayoutContributor#bottomNav) oppure sidebar
-    # (menu laterale, selettore tema in fondo: NIENTE barra in basso su mobile).
-    nav: top
   chat:
     # Foto in chat (etichette e piatti): allegati accesi; servono anche il permesso chat:attach (non di base) e l'IChatAttachmentGate dell'app.
     attachments:

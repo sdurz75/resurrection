@@ -9,9 +9,35 @@
     <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath='/meals', parentText=#{meals.title}, current=${detail.meal.name})}"></nav>
 </div>
 
-<div layout:fragment="content" class="flex flex-col gap-4">
-    <h1 class="m-0" th:text="${detail.meal.name}">Pasto</h1>
+<!-- Il nome si cambia in una dialog («Rinomina»): se il server rifiuta il nome la pagina si ridisegna con la dialog aperta e il messaggio. -->
+<div layout:fragment="content" class="flex flex-col gap-4" x-data="{ dialogOpen: $el.dataset.open === 'true' }" th:data-open="${renameError != null}">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="m-0 min-w-0 break-words" th:text="${detail.meal.name}">Pasto</h1>
+        <button th:replace="~{fragments/core/button :: dialogOpen(text=#{meal.rename.button}, hxGet=null, hxTarget=null, hxSwap=null, neutral=true, extraClass=null, size=null)}">Rinomina</button>
+    </div>
     <div th:replace="~{fragments/app/meal-detail :: detail}"></div>
+
+    <th:block th:replace="~{fragments/core/bottom-sheet :: dialog(titleId='meal-rename-title', maxWidth='md:max-w-md', body=~{::#meal-rename-body})}">
+        <div id="meal-rename-body">
+            <div class="flex items-start justify-between gap-3">
+                <h2 id="meal-rename-title" class="m-0" th:text="#{meal.rename.title}">Rinomina pasto</h2>
+                <button th:replace="~{fragments/core/button :: dialogCloseIcon(title=#{meal.rename.close})}">&times;</button>
+            </div>
+            <form th:action="@{/meals/{id}/rename(id=${detail.meal.id})}" method="post" autocomplete="off" class="mt-3">
+                <th:block th:if="${renameError}"><p th:replace="~{fragments/core/alert :: error(text=${renameError})}">Errore.</p></th:block>
+                <label for="meal-rename-name" class="mt-0" th:text="#{meals.create.label}">Nome del pasto</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#meal-rename-name}, clearable=true, title=null)}">
+                    <input type="text" id="meal-rename-name" name="name" th:value="${name}" maxlength="120" required>
+                </th:block>
+                <th:block th:replace="~{fragments/core/form-actions :: row(body=~{::#meal-rename-actions})}">
+                    <th:block id="meal-rename-actions">
+                        <button th:replace="~{fragments/core/button :: dialogClose(text=#{meal.rename.cancel}, extraClass=null, size=null)}">Annulla</button>
+                        <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{meal.rename.submit}, extraClass=null, size=null)}">Salva</button>
+                    </th:block>
+                </th:block>
+            </form>
+        </div>
+    </th:block>
 </div>
 </body>
 </html>

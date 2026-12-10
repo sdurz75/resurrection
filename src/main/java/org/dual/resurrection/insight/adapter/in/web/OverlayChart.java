@@ -36,7 +36,7 @@ final class OverlayChart {
      * giorni senza bilancio restano buchi, non si uniscono) e il confronto e' quello di peso e giro vita (apporto a barre, consumo tratteggiato, asse destro).
      */
     static ChartSpec balance(List<Point> points, Overlay overlay, String label, String overlayLabel, Locale locale, String extraLabel) {
-        return build(points, overlay, overlayLabel, locale, extraLabel, mains -> new ChartSpec.Series("main", label, "line", "left", "brand", mains, false, true, false),
+        return build(points, overlay, overlayLabel, locale, extraLabel, mains -> new ChartSpec.Series("main", label, "line", "left", "brand", mains, false, false),
                 new ChartSpec.Axis(true, 0, "kcal"), "kcal");
     }
 
@@ -47,7 +47,7 @@ final class OverlayChart {
     /** Come sopra, con le unita' scritte sui numeri dei due assi (kg, cm, kcal...): senza, «400» non dice che cosa misura. */
     static ChartSpec of(List<Point> points, Overlay overlay, String mainLabel, String overlayLabel, Locale locale, String mainUnit, String overlayUnit,
                     String extraLabel) {
-        return build(points, overlay, overlayLabel, locale, extraLabel, mains -> new ChartSpec.Series("main", mainLabel, "line", "left", "brand", mains, false, true, true),
+        return build(points, overlay, overlayLabel, locale, extraLabel, mains -> new ChartSpec.Series("main", mainLabel, "line", "left", "brand", mains, false, true),
                 new ChartSpec.Axis(false, 1, mainUnit), overlayUnit);
     }
 
@@ -71,10 +71,10 @@ final class OverlayChart {
         series.add(mainSeries.apply(mains));
         if (hasOverlay && (overlay != Overlay.FLOW || overlays.stream().anyMatch(v -> v != null))) {
             boolean bars = overlay != Overlay.LINE;
-            series.add(new ChartSpec.Series("overlay", overlayLabel, bars ? "bar" : "line", "right", bars ? "line" : "muted", overlays, !bars, false, !bars));
+            series.add(new ChartSpec.Series("overlay", overlayLabel, bars ? "bar" : "line", "right", bars ? "line" : "muted", overlays, !bars, !bars));
         }
         if (hasOverlay && overlay == Overlay.FLOW && extras.stream().anyMatch(v -> v != null)) {
-            series.add(new ChartSpec.Series("extra", extraLabel, "line", "right", "ink", extras, true, false, false));
+            series.add(new ChartSpec.Series("extra", extraLabel, "line", "right", "ink", extras, true, false));
         }
         boolean zero = overlay != Overlay.LINE;
         return new ChartSpec(locale.toLanguageTag(), labels, tips, null, series, left,

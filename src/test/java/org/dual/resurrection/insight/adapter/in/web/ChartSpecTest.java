@@ -12,7 +12,7 @@ class ChartSpecTest {
 
     private static ChartSpec spec(String label) {
         return new ChartSpec("it-IT", List.of(label), List.of(label), null,
-                List.of(new ChartSpec.Series("main", label, "bar", "left", "brand", Arrays.asList(new BigDecimal("12.5"), null), false, false, false)),
+                List.of(new ChartSpec.Series("main", label, "bar", "left", "brand", Arrays.asList(new BigDecimal("12.5"), null), false, false)),
                 new ChartSpec.Axis(true, 0), null, null, false);
     }
 

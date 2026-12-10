@@ -49,7 +49,7 @@ Il valore effettivo è, in ordine: la scelta fatta da `/jobs` (salvata), la prop
 
 #### Permessi, storico e limiti
 
-`jobs:view` vede la pagina, `jobs:manage` attiva, cambia la cadenza ed esegue subito; nessuno dei due è di base. Lo storico si ripulisce da solo (`app.jobs.history-days`, 30 giorni): è a sua volta un job. Il pool ha `app.jobs.pool-size` thread (4). Il servizio gira in una sola istanza: con più nodi ogni nodo esegue i suoi job.
+`jobs:view` vede la pagina, `jobs:manage` attiva, cambia la cadenza ed esegue subito; nessuno dei due è di base. Mentre l'app è in manutenzione (per esempio durante il ripristino di un backup da `/backup`) nessun job parte: le esecuzioni in corso finiscono, le richieste nel frattempo si perdono. Lo storico si ripulisce da solo (`app.jobs.history-days`, 30 giorni): è a sua volta un job. Il pool ha `app.jobs.pool-size` thread (4). Il servizio gira in una sola istanza: con più nodi ogni nodo esegue i suoi job.
 
 ### Task avviati da una persona
 
@@ -101,7 +101,7 @@ class ExportCatalogTask implements ITask {
 
 Lo stop e il tempo massimo sono cooperativi: il task deve chiamare `ctx.checkCancelled()` (o leggere `ctx.isCancelled()`) fra i passi. Dopo 10 secondi di grazia il thread viene interrotto; un task che non controlla mai lo stop esce solo con l'interrupt, quindi le attese vanno fatte con chiamate interrompibili. Un task che termina normalmente dopo uno stop è comunque `SUCCESS`.
 
-Esempio di libreria: `hexa-module-ai` registra il task `knowledge-ingest` (permesso `knowledge:use`, parametro `sourceId`) che indicizza una fonte di una base di conoscenza: estrae il testo, lo spezza, calcola gli embedding a batch di 32 con `ctx.checkCancelled()` fra un batch e l'altro e scrive i chunk in una sola transazione; un annullamento lascia la fonte com'era (vedi [ai](./ai.md#basi-di-conoscenza-e-rag-appknowledgeenabled)). Con `app.knowledge.crawl.enabled` registra anche il task `knowledge-crawl` (permesso `knowledge:crawl`, parametro `sourceId`: visita le pagine di una fonte web con avanzamento «pagine N / massimo M», `ctx.checkCancelled()` fra una pagina e l'altra e notifica finale a chi l'ha avviato) e il job periodico `knowledge-refresh` (ogni ora, governato da `/jobs`), che accoda le fonti web scadute avviando lo stesso task come il proprietario con `IUserScope#runAs`: non scrive niente da solo.
+Esempio di libreria: `hexa-module-ai` registra il task `knowledge-ingest` (permesso `knowledge:use`, parametro `sourceId`) che indicizza una fonte di una base di conoscenza: estrae il testo, lo spezza, calcola gli embedding a batch di 32 con `ctx.checkCancelled()` fra un batch e l'altro e scrive i chunk in una sola transazione; un annullamento lascia la fonte com'era (vedi [ai](./ai.md#basi-di-conoscenza-e-rag-appknowledgeenabled)). Con `app.knowledge.enabled` e `app.knowledge.crawl.enabled` registra anche il task `knowledge-crawl` (permesso `knowledge:crawl`, parametro `sourceId`: visita le pagine di una fonte web con avanzamento «pagine N / massimo M», `ctx.checkCancelled()` fra una pagina e l'altra e notifica finale a chi l'ha avviato) e il job periodico `knowledge-refresh` (ogni ora, governato da `/jobs`), che accoda le fonti web scadute avviando lo stesso task come il proprietario con `IUserScope#runAs`: non scrive niente da solo.
 
 #### Avviare un task
 
@@ -112,7 +112,7 @@ TaskRunView run = tasks.submit(ExportCatalogTask.ID, TaskInput.of(Map.of("catego
 HtmxEvents.addHxTrigger(response, "tasks-changed", "");
 ```
 
-`submit` controlla il permesso e stacca un ticket; se i ticket del tipo sono esauriti rifiuta con `TaskException` (rifiuto atteso, messaggio all'utente, nessun record). Ritorna subito, con la run `QUEUED`. L'evento `tasks-changed` fa ricaricare il riepilogo nell'header. `ITasks` offre anche `stop`, `find`, `recent`, `history`, `log` e `artifacts`, tutti ristretti all'utente corrente (l'amministratore vede tutto; una run altrui è come se non esistesse).
+`submit` controlla il permesso e stacca un ticket (in manutenzione rifiuta con `TaskException`, e le run vive ricevono uno stop come quello dell'utente); se i ticket del tipo sono esauriti rifiuta con `TaskException` (rifiuto atteso, messaggio all'utente, nessun record). Ritorna subito, con la run `QUEUED`. L'evento `tasks-changed` fa ricaricare il riepilogo nell'header. `ITasks` offre anche `stop`, `find`, `recent`, `history`, `log` e `artifacts`, tutti ristretti all'utente corrente (l'amministratore vede tutto; una run altrui è come se non esistesse).
 
 Esiti: `SUCCESS`, `FAILURE`, `EXPIRED` (nessuno slot entro `waitTimeout`), `TIMEOUT` (oltre `runTimeout`), `CANCELED` (stop mentre era in coda: non parte mai), `TERMINATED` (stop in corso), `INTERRUPTED` (rimasta viva al riavvio dell'app).
 

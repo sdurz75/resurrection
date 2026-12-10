@@ -1,6 +1,7 @@
 package org.dual.resurrection.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -55,11 +56,14 @@ class PagesRenderingTests {
     }
 
     @Test
-    void theDayPartsAndTimeZonePageIsInTheManageMenu() throws Exception {
-        String body = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    void theDayPartsAndTimeZonePageIsInTheManagePage() throws Exception {
+        // le voci di Gestione stanno nella pagina /manage (non piu' nella Home) e la Home porta a /manage
+        String manage = mockMvc.perform(get("/manage")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(manage).contains("href=\"/day-parts\"", "Fasce orarie, fuso e settimana");
 
-        assertThat(body).contains("href=\"/day-parts\"", "Fasce orarie, fuso e settimana");
-        // non e' piu' un link sotto il modulo di registrazione
+        String body = mockMvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).contains("href=\"/manage\"");
+        // non e' un link sotto il modulo di registrazione
         assertThat(body.substring(body.indexOf("id=\"today-add-body\""), body.indexOf("id=\"today-day-slot\""))).doesNotContain("href=\"/day-parts\"");
     }
 
@@ -115,13 +119,13 @@ class PagesRenderingTests {
         assertThat(body).contains("aria-label=\"Navigazione principale\"", "href=\"/meals\"", "href=\"/foods\"", "href=\"/deep-chat\"");
     }
 
-    /** Il blocco con PIN e' del core: senza PIN l'app e' libera e la pagina PIN sta nel menu Gestione. */
+    /** Il blocco con PIN e' del core: senza PIN l'app e' libera e la pagina PIN sta nella pagina Gestione. */
     @Test
-    void theSecurityPageIsInTheManageMenuAndTheAppIsFreeWithoutAPin() throws Exception {
+    void theSecurityPageIsInTheManagePageAndTheAppIsFreeWithoutAPin() throws Exception {
         String page = mockMvc.perform(get("/security")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(page).contains("PIN", "action=\"/security/pin\"").doesNotContain("id=\"lock-idle\"");
-        assertThat(mockMvc.perform(get("/")).andReturn().getResponse().getContentAsString()).contains("href=\"/security\"");
+        assertThat(mockMvc.perform(get("/manage")).andReturn().getResponse().getContentAsString()).contains("href=\"/security\"");
     }
 
     @Test
@@ -358,10 +362,46 @@ class PagesRenderingTests {
         assertThat(mockMvc.perform(get("/meals").param("q", "nulla").header("HX-Request", "true").header("HX-Target", "meals-results"))
                 .andReturn().getResponse().getContentAsString()).contains("Nessun pasto corrisponde");
 
+        // eliminazione dalla riga: con conferma; ridisegna i risultati e, se la pagina 2 si svuota, ripiega sulla 1
+        assertThat(page).contains("hx-delete=\"/meals/", "Eliminare questo pasto?");
+        Long zuppa = meals.search("zuppa", 0, 12).content().get(0).meal().getId();
+        Long pasto13 = meals.search("Pasto 13", 0, 12).content().get(0).meal().getId();
+        var afterDelete = mockMvc.perform(delete("/meals/" + zuppa).param("page", "2").header("HX-Request", "true").header("HX-Target", "meals-results"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(afterDelete.getContentAsString()).contains("Pasto 13").doesNotContain("Zuppa", "<html");
+        mockMvc.perform(delete("/meals/" + pasto13).param("page", "2").header("HX-Request", "true").header("HX-Target", "meals-results")).andExpect(status().isOk());
+        assertThat(meals.search("", 0, 50).content()).extracting(m -> m.meal().getName()).doesNotContain("Zuppa di cecì", "Pasto 13");
+
         // creazione: un nome doppio riapre la dialog col messaggio e il nome digitato; uno nuovo porta al dettaglio
         assertThat(mockMvc.perform(post("/meals").param("name", "pasto 01")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
                 .contains("data-open=\"true\"", "Esiste già un pasto con questo nome", "value=\"pasto 01\"");
         mockMvc.perform(post("/meals").param("name", "Brunch")).andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    @Transactional
+    void aMealCanBeRenamedFromADialogOnItsPage() throws Exception {
+        Meal meal = meals.create("Colazione");
+        meals.create("Cena");
+
+        String page = mockMvc.perform(get("/meals/" + meal.getId())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("Rinomina", "id=\"meal-rename-name\"", "value=\"Colazione\"", "data-open=\"false\"", "/meals/" + meal.getId() + "/rename");
+
+        // un nome gia' di un altro pasto, o vuoto, riapre la dialog col messaggio e il nome digitato; il pasto non cambia
+        assertThat(mockMvc.perform(post("/meals/" + meal.getId() + "/rename").param("name", "cena")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString()).contains("data-open=\"true\"", "Esiste già un pasto con questo nome", "value=\"cena\"");
+        assertThat(mockMvc.perform(post("/meals/" + meal.getId() + "/rename").param("name", "  ")).andReturn().getResponse().getContentAsString())
+                .contains("data-open=\"true\"", "Il nome è obbligatorio");
+        assertThat(meals.find(meal.getId()).orElseThrow().getName()).isEqualTo("Colazione");
+
+        // un nome valido (anche solo cambiando le maiuscole del proprio) rinomina e torna alla pagina del pasto
+        mockMvc.perform(post("/meals/" + meal.getId() + "/rename").param("name", " Colazione ricca ")).andExpect(status().is3xxRedirection());
+        assertThat(meals.find(meal.getId()).orElseThrow().getName()).isEqualTo("Colazione ricca");
+        mockMvc.perform(post("/meals/" + meal.getId() + "/rename").param("name", "COLAZIONE RICCA")).andExpect(status().is3xxRedirection());
+        assertThat(meals.find(meal.getId()).orElseThrow().getName()).isEqualTo("COLAZIONE RICCA");
+
+        // un pasto che non c'e' rimanda all'elenco
+        mockMvc.perform(post("/meals/999999/rename").param("name", "X")).andExpect(status().is3xxRedirection());
     }
 
     @Test

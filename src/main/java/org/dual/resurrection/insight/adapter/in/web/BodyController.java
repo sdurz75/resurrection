@@ -38,6 +38,10 @@ public class BodyController {
 
     static final List<Integer> WINDOWS = List.of(30, 90, 182);
     private static final int WEEKLY_FROM = 91;
+    /** Da questa finestra in su (e sotto la settimanale) il consumo giornaliero e' una media mobile centrata: a 30 giorni i punti sono pochi e restano grezzi. */
+    private static final int SMOOTH_ABOVE = 30;
+    /** Giorni per lato della media mobile del consumo (2 = media di 5 giorni): meno aggressiva della settimana intera dei 182 giorni. */
+    private static final int SMOOTH_RADIUS = 2;
 
     private final IHealth health;
     private final IIntakeAnalysis analysis;
@@ -125,16 +129,21 @@ public class BodyController {
 
         // lo stesso confronto (apporto, consumo) su peso, giro vita e bilancio
         Function<LocalDate, BigDecimal> eaten = view.intake() ? intake::get : d -> null;
-        Function<LocalDate, BigDecimal> burned = view.burned() ? d -> d.equals(today) ? null : energy.expenditure().get(d) : null;
+        Function<LocalDate, BigDecimal> rawBurned = d -> d.equals(today) ? null : energy.expenditure().get(d);
+        // il consumo ha la variabilita' degli allenamenti: nella finestra intermedia (giornaliera ma fitta) si disegna la media mobile, il giorno resta un buco se manca
+        int radius = bucket == 1 && window > SMOOTH_ABOVE ? SMOOTH_RADIUS : 0;
+        Function<LocalDate, BigDecimal> burnedDay = smoothed(rawBurned, radius);
+        Function<LocalDate, BigDecimal> burned = view.burned() ? burnedDay : null;
+        String burnedTip = radius == 0 ? messages.get("body.tip.burned") : messages.get("body.tip.burned.avg", 2 * radius + 1);
         OverlayChart.Overlay flow = view.intake() || view.burned() ? OverlayChart.Overlay.FLOW : OverlayChart.Overlay.NONE;
         String flowAxis = view.intake() ? "body.axis.kcal" : "body.axis.burned";
         List<Card> body = new ArrayList<>();
         for (BodyMetric m : List.of(BodyMetric.WEIGHT, BodyMetric.WAIST)) {
-            body.add(card(m, from, today, bucket, healthDays, eaten, burned, flow, flowAxis, locale));
+            body.add(card(m, from, today, bucket, healthDays, eaten, burned, burnedTip, flow, flowAxis, locale));
         }
-        body.add(balanceCard(energy, from, today, bucket, eaten, burned, flow, flowAxis, locale));
+        body.add(balanceCard(energy, from, today, bucket, eaten, burned, burnedTip, flow, flowAxis, locale));
         Function<LocalDate, BigDecimal> weight = d -> healthDays.get(d) == null ? null : healthDays.get(d).getWeightKg();
-        Card cardioCard = card(cardio, from, today, bucket, healthDays, weight, null, OverlayChart.Overlay.LINE, "body.axis.weight", locale);
+        Card cardioCard = card(cardio, from, today, bucket, healthDays, weight, null, null, OverlayChart.Overlay.LINE, "body.axis.weight", locale);
 
         List<Choice> windows = new ArrayList<>();
         for (Integer w : WINDOWS) {
@@ -233,12 +242,12 @@ public class BodyController {
     }
 
     private Card card(BodyMetric metric, LocalDate from, LocalDate to, int bucket, Map<LocalDate, HealthDay> days, Function<LocalDate, BigDecimal> overlay,
-                      Function<LocalDate, BigDecimal> extra, OverlayChart.Overlay kind, String axisKey, Locale locale) {
+                      Function<LocalDate, BigDecimal> extra, String extraTip, OverlayChart.Overlay kind, String axisKey, Locale locale) {
         Function<LocalDate, BigDecimal> main = d -> days.get(d) == null ? null : metric.of(days.get(d));
         boolean bars = kind != OverlayChart.Overlay.LINE;
         // senza sovrapposizione il vincolo del tooltip e dell'asse destro cade: la funzione overlay non viene usata
         Function<LocalDate, BigDecimal> ov = kind == OverlayChart.Overlay.NONE ? d -> null : overlay;
-        List<OverlayChart.Point> points = points(from, to, bucket, main, ov, extra, metric.unit(), kind, false, locale);
+        List<OverlayChart.Point> points = points(from, to, bucket, main, ov, extra, extraTip, metric.unit(), kind, false, locale);
         String title = messages.get(metric.labelKey()) + " (" + metric.unit() + ")";
         ChartSpec chart = OverlayChart.of(points, kind, title, messages.get(axisKey), locale, metric.unit(), bars ? "kcal" : "kg", messages.get("body.axis.burned"));
         String rightLabel = chart.hasAxis("right") ? messages.get(axisKey) : "";
@@ -251,10 +260,10 @@ public class BodyController {
      * lo stesso confronto di peso e giro vita (apporto a barre, consumo tratteggiato, asse destro).
      */
     private Card balanceCard(EnergyBalance energy, LocalDate from, LocalDate to, int bucket, Function<LocalDate, BigDecimal> overlay,
-                             Function<LocalDate, BigDecimal> extra, OverlayChart.Overlay kind, String axisKey, Locale locale) {
+                             Function<LocalDate, BigDecimal> extra, String extraTip, OverlayChart.Overlay kind, String axisKey, Locale locale) {
         Function<LocalDate, BigDecimal> balance = energy.balance()::get;
         Function<LocalDate, BigDecimal> ov = kind == OverlayChart.Overlay.NONE ? d -> null : overlay;
-        List<OverlayChart.Point> points = points(from, to, bucket, balance, ov, extra, "kcal", kind, true, locale);
+        List<OverlayChart.Point> points = points(from, to, bucket, balance, ov, extra, extraTip, "kcal", kind, true, locale);
         String title = messages.get("body.balance.title") + " (kcal)";
         ChartSpec chart = OverlayChart.balance(points, kind, title, messages.get(axisKey), locale, messages.get("body.axis.burned"));
         String rightLabel = chart.hasAxis("right") ? messages.get(axisKey) : "";
@@ -265,7 +274,7 @@ public class BodyController {
 
     /** I bucket dal piu' vecchio: l'ultimo finisce a {@code to}; il valore e' la media dei giorni che hanno il dato. */
     private List<OverlayChart.Point> points(LocalDate from, LocalDate to, int bucket, Function<LocalDate, BigDecimal> main,
-                                            Function<LocalDate, BigDecimal> overlay, Function<LocalDate, BigDecimal> extra, String unit,
+                                            Function<LocalDate, BigDecimal> overlay, Function<LocalDate, BigDecimal> extra, String extraTip, String unit,
                                             OverlayChart.Overlay kind, boolean signed, Locale locale) {
         DateTimeFormatter dm = DateTimeFormatter.ofPattern("d/M", locale);
         List<OverlayChart.Point> out = new ArrayList<>();
@@ -285,7 +294,7 @@ public class BodyController {
                 });
             }
             if (x != null) {
-                label.append(" · ").append(messages.get("body.tip.burned")).append(' ').append(Numbers.kcal(x, locale)).append(" kcal");
+                label.append(" · ").append(extraTip).append(' ').append(Numbers.kcal(x, locale)).append(" kcal");
             }
             out.add(0, new OverlayChart.Point(end.format(dm), m, o, label.toString(), x));
             end = start.minusDays(1);
@@ -296,6 +305,11 @@ public class BodyController {
             first++;
         }
         return out.subList(first, out.size());
+    }
+
+    /** La media mobile centrata di {@code radius} giorni per lato; dove il giorno non ha il dato resta un buco (non si inventa), con {@code radius} 0 il dato grezzo. */
+    static Function<LocalDate, BigDecimal> smoothed(Function<LocalDate, BigDecimal> raw, int radius) {
+        return radius <= 0 ? raw : d -> raw.apply(d) == null ? null : mean(d.minusDays(radius), d.plusDays(radius), raw);
     }
 
     private static BigDecimal mean(LocalDate from, LocalDate to, Function<LocalDate, BigDecimal> value) {

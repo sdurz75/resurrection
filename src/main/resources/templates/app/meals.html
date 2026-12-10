@@ -61,6 +61,8 @@
                                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line bg-canvas p-0 text-ink max-md:h-11 max-md:w-11 dark:border-line-dark dark:bg-canvas-dark dark:text-ink-dark">
                                         <svg th:replace="~{fragments/core/icon :: icon(name='edit', extraClass='h-5 w-5')}"></svg>
                                     </a>
+                                    <button th:replace="~{fragments/core/button :: rowDeleteIcon(title=#{table.action.delete}, hxDelete=@{/meals/{id}(id=${m.meal.id}, q=${q}, page=${currentPage})},
+                                            hxConfirm=#{meal.confirm.delete}, hxTarget='#meals-results', hxSwap='innerHTML')}">Elimina</button>
                                 </div>
                             </td>
                         </tr>

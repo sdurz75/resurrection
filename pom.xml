@@ -20,12 +20,12 @@
 
     <properties>
         <java.version>21</java.version>
-        <hexa.version>0.8.0-SNAPSHOT</hexa.version>
+        <hexa.version>0.9.0-SNAPSHOT</hexa.version>
         <!-- Tailwind standalone CLI (profilo "tailwind"). v3 come il Play CDN. -->
         <tailwind.version>3.4.17</tailwind.version>
     </properties>
 
-    <!-- Le versioni di hexa-core, hexa-module-ai, hexa-module-pwa, hexa-module-dbconsole, hexa-module-oauth2 e hexa-test-support vengono dal BOM: per aggiornare hexa basta cambiare hexa.version. -->
+    <!-- Le versioni di hexa-core, hexa-module-ai, hexa-module-tavily, hexa-module-pwa, hexa-module-dbconsole, hexa-module-oauth2 e hexa-test-support vengono dal BOM: per aggiornare hexa basta cambiare hexa.version. -->
     <dependencyManagement>
         <dependencies>
             <dependency>
@@ -46,6 +46,10 @@
         <dependency>
             <groupId>com.trenolab</groupId>
             <artifactId>hexa-module-ai</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.trenolab</groupId>
+            <artifactId>hexa-module-tavily</artifactId>
         </dependency>
         <dependency>
             <groupId>com.trenolab</groupId>

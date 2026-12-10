@@ -106,13 +106,15 @@ class HexaChart extends HTMLElement {
       type: 'bar', label: '', data: spec.labels.map(() => 1), yAxisID: 'hit', order: 9, grouped: false,
       backgroundColor: 'transparent', borderWidth: 0, categoryPercentage: 1, barPercentage: 1,
     };
+    // Un valore senza vicini (buco a sinistra e a destra) non ha segmenti: senza marcatore sparirebbe. Con spanGaps la linea lo collega, quindi niente.
+    const isolated = (s, i) => s.type === 'line' && !s.spanGaps && s.values[i] != null && s.values[i - 1] == null && s.values[i + 1] == null;
     const datasets = [hit, ...spec.series.map((s) => {
       const bar = s.type === 'bar';
       return {
         type: s.type, label: s.label, data: s.values, yAxisID: s.axis === 'right' ? 'right' : 'y',
         order: bar ? 5 : 1, borderColor: brand[s.tone] || brand.brand, backgroundColor: brand[s.tone] || brand.brand,
         borderWidth: bar ? 0 : 2, borderDash: s.dashed ? [5, 4] : [], borderRadius: bar ? 4 : 0, borderSkipped: 'start',
-        pointRadius: s.points ? 3 : 0, pointHoverRadius: s.points ? 5 : 0, spanGaps: s.spanGaps, tension: 0, maxBarThickness: 24,
+        pointRadius: (c) => (isolated(s, c.dataIndex) ? 3 : 0), pointHoverRadius: (c) => (isolated(s, c.dataIndex) ? 5 : 0), spanGaps: s.spanGaps, tension: 0, maxBarThickness: 24,
       };
     })];
 

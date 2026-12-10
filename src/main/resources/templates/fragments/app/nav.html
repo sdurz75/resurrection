@@ -3,25 +3,26 @@
 <body>
 
 <!--
-  PUNTO DI ESTENSIONE obbligatorio: le voci di navigazione (con hexa-module-ai: chat e ricerca semantica). Il layout del core le mette nella sidebar (`inline=true`, colonna verticale) o nella barra in alto
-  (`app.layout.nav=top`). Si compone con i fragment del core: header :: navLink (path GREZZO, il fragment applica @{...}), header :: navMenu (menu a tendina),
-  header :: navSystemCore (Eventi e Token di sistema).
+  PUNTO DI ESTENSIONE obbligatorio: le voci di navigazione (con hexa-module-ai: chat e ricerca semantica). Il layout del core le mette nella colonna laterale (`inline=true`, default da 1024 px) o nella barra in alto
+  (`app.layout.nav=top`). Si compone con i fragment del core: header :: navItem (path GREZZO, il fragment applica @{...}; icona Lucide), header :: navGroup/navMenu
+  (gruppi di sottovoci), header :: navManageLink (la voce che porta a /manage). `navManage` e' il contenuto del riquadro «Applicazione» di /manage:
+  header :: navSystemCore (voci di sistema del core).
 -->
 <th:block th:fragment="links(inline)">
-    <a th:replace="~{fragments/core/header :: navLink(path='/', text=#{header.nav.home})}">Home</a>
+    <a th:replace="~{fragments/core/header :: navItem(path='/', text=#{header.nav.home}, icon='house')}">Home</a>
     <th:block th:if="${@access.can('tracker:use')}">
-        <a th:replace="~{fragments/core/header :: navLink(path='/trends', text=#{header.nav.dashboard})}">Andamento</a>
-        <a th:replace="~{fragments/core/header :: navLink(path='/health', text=#{header.nav.health})}">Salute</a>
-        <a th:replace="~{fragments/core/header :: navLink(path='/meals', text=#{header.nav.meals})}">Pasti</a>
-        <a th:replace="~{fragments/core/header :: navLink(path='/foods', text=#{header.nav.foods})}">Cibi</a>
+        <a th:replace="~{fragments/core/header :: navItem(path='/trends', text=#{header.nav.dashboard}, icon='trending-up')}">Andamento</a>
+        <a th:replace="~{fragments/core/header :: navItem(path='/health', text=#{header.nav.health}, icon='heart-pulse')}">Salute</a>
+        <a th:replace="~{fragments/core/header :: navItem(path='/meals', text=#{header.nav.meals}, icon='utensils')}">Pasti</a>
+        <a th:replace="~{fragments/core/header :: navItem(path='/foods', text=#{header.nav.foods}, icon='apple')}">Cibi</a>
     </th:block>
-    <th:block th:if="${@access.can('chat:use')}"><a th:replace="~{fragments/core/header :: navLink(path='/deep-chat', text=#{header.nav.chat})}">Chat</a></th:block>
+    <th:block th:if="${@access.can('chat:use')}"><a th:replace="~{fragments/core/header :: navItem(path='/deep-chat', text=#{header.nav.chat}, icon='message-square')}">Chat</a></th:block>
     <!-- Solo con la ricerca semantica attiva (app.search.enabled): senza, /search non esiste. -->
     <th:block th:if="${@environment.getProperty('app.search.enabled', 'true') == 'true' and @access.can('search:use')}">
-        <a th:replace="~{fragments/core/header :: navLink(path='/search', text=#{header.nav.search})}">Ricerca</a>
+        <a th:replace="~{fragments/core/header :: navItem(path='/search', text=#{header.nav.search}, icon='search')}">Ricerca</a>
     </th:block>
-    <th:block th:if="${@access.can('manual:read')}"><a th:replace="~{fragments/core/header :: navLink(path='/manual', text=#{header.nav.manual})}">Manuale</a></th:block>
-    <div th:replace="~{fragments/core/header :: navMenu(label=#{header.menu.manage}, items=~{fragments/app/nav :: navManage}, inline=${inline})}"></div>
+    <th:block th:if="${@access.can('manual:read')}"><a th:replace="~{fragments/core/header :: navItem(path='/manual', text=#{header.nav.manual}, icon='book-open')}">Manuale</a></th:block>
+    <a th:replace="~{fragments/core/header :: navManageLink}">Gestione</a>
 </th:block>
 
 <th:block th:fragment="navManage">

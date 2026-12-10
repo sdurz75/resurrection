@@ -12,6 +12,7 @@
 - `ApplicationTests`: il contesto parte.
 - `BackupBlobColumnsTest`: ogni colonna di binari e' dichiarata a `IBlobReferences`.
 - Un test di servizio con un doppio della porta `out` (`ExampleServiceTest`): i servizi si provano senza contesto.
+- Un test che arriva a un riavvio controllato (un ripristino da `/backup`, un lavoro in manutenzione) sostituisce `IApplicationExit` con `@MockitoBean`, altrimenti il processo dei test esce; vedi [manutenzione](./manutenzione.md#testare).
 
 ### Regole pratiche
 

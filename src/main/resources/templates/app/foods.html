@@ -36,7 +36,7 @@
             <a th:if="${#strings.isEmpty(q)}" th:href="@{/crud/food-list}" th:text="#{today.add.createFood}">Crea il primo cibo</a>
             <span th:unless="${#strings.isEmpty(q)}" th:text="#{foods.noMatch}">Nessun cibo corrisponde alla ricerca.</span>
         </p>
-        <ul th:unless="${#lists.isEmpty(foods)}" class="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <ul th:unless="${#lists.isEmpty(foods)}" class="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))]">
             <li th:each="f : ${foods}" class="overflow-hidden rounded-lg border border-line dark:border-line-dark">
                 <a th:href="@{/foods/{id}(id=${f.id})}" class="flex flex-col no-underline">
                     <img th:if="${f.photoFilename != null}" th:src="@{/images/{name}(name=${f.photoFilename})}" th:alt="${f.name}" loading="lazy"

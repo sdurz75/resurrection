@@ -32,8 +32,8 @@ final class TrendChart {
         }
         boolean fractions = values.stream().anyMatch(v -> v != null && v.abs().compareTo(BigDecimal.TEN) < 0 && v.stripTrailingZeros().scale() > 0);
         return new ChartSpec(locale.toLanguageTag(), labels, tips, null,
-                List.of(new ChartSpec.Series("main", valueLabel, "line", "left", "brand", values, false, true, false),
-                        new ChartSpec.Series("average", averageLabel, "line", "left", "ink", averages, true, false, true)),
+                List.of(new ChartSpec.Series("main", valueLabel, "line", "left", "brand", values, false, false),
+                        new ChartSpec.Series("average", averageLabel, "line", "left", "ink", averages, true, true)),
                 new ChartSpec.Axis(true, fractions ? 1 : 0), null, null, true);
     }
 }

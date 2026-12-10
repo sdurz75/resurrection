@@ -2,7 +2,7 @@
 
 ## Andamento
 
-La pagina **Andamento** mostra com'è andata in un periodo: **Questa settimana** (dal primo giorno della settimana fino a oggi), gli ultimi **7**, **30** o **90 giorni**, oppure un periodo a scelta (**Periodo**, fino a 366 giorni). Il primo giorno della settimana è il lunedì, oppure quello che scegli dal menu **Gestione → Fasce orarie, fuso e settimana**; vale anche per le settimane del grafico di progressione.
+La pagina **Andamento** mostra com'è andata in un periodo: **Questa settimana** (dal primo giorno della settimana fino a oggi), gli ultimi **7**, **30** o **90 giorni**, oppure un periodo a scelta (**Periodo**, fino a 366 giorni). Il primo giorno della settimana è il lunedì, oppure quello che scegli dalla pagina **Gestione** (voce **Fasce orarie, fuso e settimana**); vale anche per le settimane del grafico di progressione.
 
 - **Medie**: calorie, proteine, carboidrati, grassi, grassi saturi e fibre (queste solo dove indicate nei cibi) in media **per giorno registrato**. I giorni senza nessuna registrazione non abbassano la media, e **oggi non conta finché è in corso**. Se hai registrato solo oggi, la media è quella di oggi e lo dice.
 - **Giorni registrati** e **serie attuale**: quanti giorni del periodo hai registrato e da quanti giorni di fila lo fai. La serie non si interrompe la mattina: se oggi non hai ancora registrato nulla, si conta da ieri.

@@ -73,15 +73,20 @@
                     </div>
                     <div class="min-w-0 md:flex-1">
                         <label for="intake-when" class="mt-0" th:text="#{today.when.label}">Quando</label>
-                        <div x-data="chipSelect" x-bind="root">
-                            <select id="intake-when" name="when" class="sr-only" tabindex="-1" aria-hidden="true">
-                                <option th:each="option : ${whenOptions}" th:value="${option.key}" th:selected="${option.key == whenDefault}" th:text="${option.value}">Adesso</option>
-                            </select>
-                            <div th:replace="~{fragments/core/chip-select :: ui}"></div>
+                        <!-- Da md il bottone sta sulla riga delle fasce orarie (allineato alle pillole, non all'etichetta); sotto md va a capo. -->
+                        <div class="flex flex-col gap-4 md:flex-row md:items-start md:gap-3">
+                            <div class="min-w-0 md:flex-1" x-data="chipSelect" x-bind="root">
+                                <select id="intake-when" name="when" class="sr-only" tabindex="-1" aria-hidden="true">
+                                    <option th:each="option : ${whenOptions}" th:value="${option.key}" th:selected="${option.key == whenDefault}" th:text="${option.value}">Adesso</option>
+                                </select>
+                                <div th:replace="~{fragments/core/chip-select :: ui}"></div>
+                            </div>
+                            <div class="md:shrink-0 md:[&>div]:mt-0">
+                                <div th:replace="~{fragments/core/form-actions :: row(body=~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)})}"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div th:replace="~{fragments/core/form-actions :: row(body=~{fragments/core/button :: primary(type='submit', text=#{today.add.button}, extraClass=null, size=null)})}"></div>
             </form>
             <!-- Scorciatoie a un tocco: pasti e cibi in due gruppi con la loro etichetta, divisi da una linea. -->
             <!-- Una tinta per bottone, in sequenza (al massimo 6 per gruppo: nessuna si ripete dentro un gruppo; fra pasti e cibi si ripetono). -->

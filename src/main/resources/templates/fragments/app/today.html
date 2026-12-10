@@ -14,7 +14,7 @@
     </p>
 
     <!-- Le tessere dei totali, ognuna col suo traguardo: tetto per calorie, grassi e grassi saturi, obiettivo per proteine, carboidrati e fibre. Senza un obiettivo non c'e' l'indicazione. -->
-    <div th:unless="${tab == 'registra'}" class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6"
+    <div th:unless="${tab == 'registra'}" class="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))]"
          th:with="kcalCap=${goalTargets.kcal() != null} ? #{today.tile.cap.kcal(${#numbers.formatDecimal(goalTargets.kcal(), 1, 0)})} : null,
                   proteinGoal=${goalTargets.protein() != null} ? #{today.tile.goal(${#numbers.formatDecimal(goalTargets.protein(), 1, 0)})} : null,
                   carbsGoal=${goalTargets.carbs() != null} ? #{today.tile.goal(${#numbers.formatDecimal(goalTargets.carbs(), 1, 0)})} : null,

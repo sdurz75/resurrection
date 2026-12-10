@@ -33,9 +33,9 @@ final class CalibrationChart {
             highs.add(p.high());
         }
         return new ChartSpec(locale.toLanguageTag(), labels, tips, null,
-                List.of(new ChartSpec.Series("factor", factorLabel, "line", "left", "brand", factors, false, false, false),
-                        new ChartSpec.Series("low", bandLabel, "line", "left", "muted", lows, true, false, false),
-                        new ChartSpec.Series("high", bandLabel, "line", "left", "muted", highs, true, false, false)),
+                List.of(new ChartSpec.Series("factor", factorLabel, "line", "left", "brand", factors, false, false),
+                        new ChartSpec.Series("low", bandLabel, "line", "left", "muted", lows, true, false),
+                        new ChartSpec.Series("high", bandLabel, "line", "left", "muted", highs, true, false)),
                 new ChartSpec.Axis(false, 2), null, new ChartSpec.Reference(BigDecimal.ONE, referenceLabel), true);
     }
 }

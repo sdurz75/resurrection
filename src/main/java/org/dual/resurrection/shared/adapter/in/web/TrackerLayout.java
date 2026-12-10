@@ -6,7 +6,7 @@ import com.trenolab.hexa.core.web.ILayoutContributor;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Component;
 
-/** Le voci della barra in basso su mobile (al massimo 5): Oggi, Andamento, Chat. Senza voci non compaiono barra e menu account. */
+/** Le voci della barra in basso su mobile (al massimo 5): Oggi, Andamento, Chat. Senza voci non compare la barra; il menu account c'è comunque. */
 @Component
 class TrackerLayout implements ILayoutContributor {
 
@@ -22,7 +22,7 @@ class TrackerLayout implements ILayoutContributor {
         return List.of("fragments/app/browser-zone :: script");
     }
 
-    /** «Fasce orarie e fuso» nel menu Gestione (gruppo Configurazione). */
+    /** «Fasce orarie e fuso» nella pagina Gestione (gruppo Configurazione). */
     @Override
     public List<NavEntry> manageMenu() {
         return access.can("tracker:use") ? List.of(new NavEntry("/day-parts", "header.nav.dayParts")) : List.of();
@@ -32,11 +32,11 @@ class TrackerLayout implements ILayoutContributor {
     public List<BottomNavEntry> bottomNav(HttpServletRequest request) {
         List<BottomNavEntry> entries = new java.util.ArrayList<>();
         if (access.can("tracker:use")) {
-            entries.add(new BottomNavEntry("/", "bottomNav.today", "home"));
-            entries.add(new BottomNavEntry("/trends", "bottomNav.dashboard", "sliders"));
+            entries.add(new BottomNavEntry("/", "bottomNav.today", "house"));
+            entries.add(new BottomNavEntry("/trends", "bottomNav.dashboard", "trending-up"));
         }
         if (access.can("chat:use")) {
-            entries.add(new BottomNavEntry("/deep-chat", "bottomNav.chat", "chat"));
+            entries.add(new BottomNavEntry("/deep-chat", "bottomNav.chat", "message-square"));
         }
         return entries;
     }

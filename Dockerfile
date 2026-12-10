@@ -1,4 +1,8 @@
-# Il jar si costruisce prima: `mvn -B package` (i test richiedono Docker). Volume per binari (data/images) e cache.
+# Il jar si costruisce prima: `mvn -B package` (i test richiedono Docker). Volume per binari (data/images), sessioni, cache e backup (data/backup).
+# Il ripristino da Gestione → Backup finisce con un riavvio controllato (uscita con codice 3): il container va avviato con una restart policy
+# (`restart: unless-stopped` nel compose, `--restart unless-stopped` con docker run), altrimenti dopo il ripristino l'app resta spenta.
+# Davanti a un reverse proxy: limite del corpo alto su /backup/restore/upload (nginx: client_max_body_size 20g; proxy_request_buffering off;)
+# e il 503 di /maintenance lasciato passare (vedi docs/guida/manutenzione.md).
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY target/*.jar app.jar

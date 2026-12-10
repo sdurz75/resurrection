@@ -24,6 +24,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -72,6 +73,18 @@ public class MealController {
         return "app/meals";
     }
 
+    /** Elimina dall'elenco (il cestino di una riga, dopo la conferma) e ridisegna i risultati con la stessa ricerca e pagina: se la pagina si svuota si ripiega sull'ultima. */
+    @DeleteMapping("/meals/{id}")
+    public String deleteFromList(@PathVariable long id, @RequestParam(name = "q", defaultValue = "") String q, @RequestParam(name = "page", defaultValue = "1") int page,
+                                 Model model, HttpServletRequest request, HttpServletResponse response) {
+        meals.delete(id);
+        int currentPage = fill(model, q, page);
+        model.addAttribute("name", "");
+        model.addAttribute("error", null);
+        response.setHeader("HX-Replace-Url", request.getContextPath() + "/meals?q=" + encode(q.strip()) + (currentPage > 1 ? "&page=" + currentPage : ""));
+        return "app/meals :: results";
+    }
+
     /** Un rifiuto atteso (nome vuoto o doppio) riapre la dialog con il messaggio e il nome digitato; il nome buono porta al dettaglio, dove si aggiungono i cibi. */
     @PostMapping("/meals")
     public String create(@RequestParam(defaultValue = "") String name, Model model) {
@@ -113,9 +126,27 @@ public class MealController {
 
     @GetMapping("/meals/{id}")
     public String detail(@PathVariable long id, Model model) {
+        return detailPage(model, id, null, null);
+    }
+
+    /** Un rifiuto atteso (nome vuoto, lungo o gia' di un altro pasto) riapre la dialog col messaggio e il nome digitato; il nome buono torna alla pagina del pasto. */
+    @PostMapping("/meals/{id}/rename")
+    public String rename(@PathVariable long id, @RequestParam(defaultValue = "") String name, Model model) {
+        try {
+            meals.rename(id, name);
+            return "redirect:/meals/" + id;
+        } catch (MealRejectedException e) {
+            return detailPage(model, id, name, messages.get(e.messageKey()));
+        }
+    }
+
+    /** La pagina del pasto; {@code renameError} non nullo = la dialog «Rinomina» si apre da sola, con {@code name} nel campo. */
+    private String detailPage(Model model, long id, String name, String renameError) {
         if (!fill(model, id, null)) {
             return "redirect:/meals";
         }
+        model.addAttribute("name", name != null ? name : meals.find(id).map(Meal::getName).orElse(""));
+        model.addAttribute("renameError", renameError);
         return "app/meal";
     }
 
