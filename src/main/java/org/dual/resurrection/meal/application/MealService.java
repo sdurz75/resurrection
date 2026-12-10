@@ -1,10 +1,13 @@
 package org.dual.resurrection.meal.application;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import com.trenolab.hexa.core.authz.port.in.IDataScope;
+import com.trenolab.hexa.core.kernel.Paged;
 import org.dual.resurrection.food.domain.Food;
 import org.dual.resurrection.food.domain.Nutrients;
 import org.dual.resurrection.food.port.in.IFoods;
@@ -43,6 +46,22 @@ public class MealService implements IMeals {
             out.add(new MealSummary(meal, detail.lines().size(), detail.total()));
         }
         return out;
+    }
+
+    /** I pasti di una persona sono poche decine: si filtra qui sul nome e si costruiscono i totali solo per la pagina richiesta. */
+    @Override
+    @Transactional(readOnly = true)
+    public Paged<MealSummary> search(String query, int pageIndex, int pageSize) {
+        String needle = fold(query);
+        List<Meal> matching = store.findAll().stream().filter(m -> needle.isEmpty() || fold(m.getName()).contains(needle)).toList();
+        return Paged.ofList(matching, pageIndex, pageSize).map(meal -> {
+            MealDetail detail = build(meal);
+            return new MealSummary(meal, detail.lines().size(), detail.total());
+        });
+    }
+
+    private static String fold(String text) {
+        return text == null ? "" : Normalizer.normalize(text.strip(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
 
     @Override

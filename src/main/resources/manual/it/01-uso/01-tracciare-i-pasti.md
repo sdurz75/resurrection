@@ -38,7 +38,7 @@ Modificare o eliminare un cibo non cambia le registrazioni già fatte: ogni regi
 
 ## Pasti
 
-Un **pasto** è una scorciatoia: una lista di cibi con le quantità («Colazione solita»). Dalla pagina **Pasti** lo crei, aggiungi o togli cibi e lo registri con **Registra ora**; da Oggi lo registri con un tocco o dal menu **Pasto**. Eliminare un pasto non tocca le registrazioni già fatte.
+Un **pasto** è una scorciatoia: una lista di cibi con le quantità («Colazione solita»). Nella pagina **Pasti** l'elenco è a pagine e il campo in alto cerca per nome (senza badare a maiuscole e accenti) mentre scrivi; con **Nuovo pasto** si apre una finestra dove dai il nome al pasto. Poi, dalla pagina del pasto, aggiungi o togli cibi e lo registri con **Registra ora**; da Oggi lo registri con un tocco o dal menu **Pasto**. Eliminare un pasto non tocca le registrazioni già fatte.
 
 ## Se non trovi un cibo
 

@@ -3,6 +3,7 @@ package org.dual.resurrection.meal.port.in;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import com.trenolab.hexa.core.kernel.Paged;
 import org.dual.resurrection.meal.domain.Meal;
 import org.dual.resurrection.meal.domain.MealDetail;
 import org.dual.resurrection.meal.domain.MealSummary;
@@ -12,6 +13,9 @@ public interface IMeals {
 
     /** I pasti per nome, ciascuno col totale. */
     List<MealSummary> list();
+
+    /** Una pagina dei pasti (indice da 0) il cui nome contiene {@code query}, senza badare a maiuscole e accenti; {@code query} vuota = tutti. Il totale e' quello dei pasti trovati. */
+    Paged<MealSummary> search(String query, int pageIndex, int pageSize);
 
     Optional<Meal> find(long id);
 

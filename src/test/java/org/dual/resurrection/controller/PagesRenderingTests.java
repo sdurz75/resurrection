@@ -336,6 +336,35 @@ class PagesRenderingTests {
     }
 
     @Test
+    @Transactional
+    void theMealsListSearchesPagesAndCreatesFromADialog() throws Exception {
+        for (int i = 1; i <= 13; i++) {
+            meals.create("Pasto " + String.format("%02d", i));
+        }
+        meals.create("Zuppa di cecì");
+
+        // pagina intera: filtro (campo di ricerca) e creazione (dialog col suo campo) sono distinti; 12 per pagina, quindi la paginazione c'e'
+        String page = mockMvc.perform(get("/meals")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("id=\"meals-q\"", "id=\"meal-name\"", "id=\"meals-results\"", "Nuovo pasto", "Pasto 01", "aria-label=\"Paginazione\"")
+                .doesNotContain("Pasto 13", "Zuppa");
+        assertThat(mockMvc.perform(get("/meals").param("page", "2")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("Pasto 13", "Zuppa").doesNotContain("Pasto 01");
+
+        // fragment htmx: solo i risultati; la ricerca ignora maiuscole e accenti, riparte dalla prima pagina e l'indirizzo la segue
+        var result = mockMvc.perform(get("/meals").param("q", "CECI").header("HX-Request", "true").header("HX-Target", "meals-results"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(result.getContentAsString()).contains("Zuppa di cecì").doesNotContain("Pasto 01", "<html", "id=\"meal-name\"");
+        assertThat(result.getHeader("HX-Replace-Url")).endsWith("/meals?q=CECI");
+        assertThat(mockMvc.perform(get("/meals").param("q", "nulla").header("HX-Request", "true").header("HX-Target", "meals-results"))
+                .andReturn().getResponse().getContentAsString()).contains("Nessun pasto corrisponde");
+
+        // creazione: un nome doppio riapre la dialog col messaggio e il nome digitato; uno nuovo porta al dettaglio
+        assertThat(mockMvc.perform(post("/meals").param("name", "pasto 01")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .contains("data-open=\"true\"", "Esiste già un pasto con questo nome", "value=\"pasto 01\"");
+        mockMvc.perform(post("/meals").param("name", "Brunch")).andExpect(status().is3xxRedirection());
+    }
+
+    @Test
     void theFoodsTabsRenderOnTheGalleryAndOnBothCrudPages() throws Exception {
         for (String path : List.of("/foods", "/crud/food-list", "/crud/food-portion-list")) {
             assertThat(mockMvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())

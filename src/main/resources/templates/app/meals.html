@@ -9,28 +9,58 @@
     <nav th:replace="~{fragments/core/breadcrumbs :: trail(group=null, parentPath=null, parentText=null, current=#{meals.title})}"></nav>
 </div>
 
-<div layout:fragment="content" class="flex flex-col gap-4">
+<!-- L'elenco: ricerca per nome (filtra mentre si scrive), paginazione, e «Nuovo pasto» in una dialog. Il nome del pasto si scrive SOLO nella dialog: il campo della pagina e' il filtro. -->
+<div layout:fragment="content" class="flex flex-col gap-4" x-data="{ dialogOpen: $el.dataset.open === 'true' }" th:data-open="${error != null}">
     <h1 class="m-0" th:text="#{meals.title}">Pasti</h1>
     <p class="m-0 hidden text-ink-muted md:block dark:text-ink-muted-dark" th:text="#{meals.intro}">Un pasto è una scorciatoia.</p>
 
-    <form th:action="@{/meals}" method="post" class="flex flex-wrap items-end gap-3">
-        <div class="min-w-48 flex-1">
-            <label for="meal-name" class="mt-0" th:text="#{meals.create.label}">Nome</label>
-            <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#meal-name}, clearable=true, title=null)}">
-                <input type="text" id="meal-name" name="name" autocomplete="off" maxlength="120" required>
+    <div class="flex flex-wrap items-end gap-3">
+        <form th:action="@{/meals}" method="get" th:hx-get="@{/meals}" hx-trigger="submit, input changed delay:300ms" hx-target="#meals-results" hx-swap="innerHTML"
+              hx-sync="this:replace" data-busy="off" class="min-w-48 flex-1">
+            <label for="meals-q" class="mt-0" th:text="#{meals.search.label}">Cerca un pasto</label>
+            <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#meals-q}, clearable=true, title=null)}">
+                <input type="search" id="meals-q" name="q" th:value="${q}" autocomplete="off" maxlength="120">
             </th:block>
-        </div>
-        <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{meals.create.button}, extraClass=null, size=null)}">Crea pasto</button>
-    </form>
-    <p th:if="${error}" th:text="${error}" role="alert" class="m-0 text-danger dark:text-danger-dark">Errore.</p>
+        </form>
+        <button th:replace="~{fragments/core/button :: dialogOpen(text=#{meals.create.button}, hxGet=null, hxTarget=null, hxSwap=null, neutral=false, extraClass=null, size=null)}">Nuovo pasto</button>
+    </div>
 
-    <p th:if="${#lists.isEmpty(meals)}" class="m-0 text-ink-muted dark:text-ink-muted-dark" th:text="#{meals.empty}">Nessun pasto.</p>
-    <ul th:unless="${#lists.isEmpty(meals)}" class="m-0 list-none p-0">
-        <li th:each="m : ${meals}" class="flex items-center justify-between gap-3 border-b border-line py-3 dark:border-line-dark">
-            <a th:href="@{/meals/{id}(id=${m.meal.id})}" th:text="${m.meal.name}" class="min-w-0 flex-1 truncate">Pasto</a>
-            <span class="text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{meals.row.summary(${m.items}, ${#numbers.formatDecimal(m.total.kcal, 1, 0)})}">3 cibi · 640 kcal</span>
-        </li>
-    </ul>
+    <div id="meals-results" class="flex flex-col gap-2">
+        <th:block th:fragment="results">
+            <p th:if="${#lists.isEmpty(meals)}" class="m-0 text-ink-muted dark:text-ink-muted-dark"
+               th:text="${#strings.isEmpty(q)} ? #{meals.empty} : #{meals.noMatch}">Nessun pasto.</p>
+            <ul th:unless="${#lists.isEmpty(meals)}" class="m-0 list-none p-0">
+                <li th:each="m : ${meals}" class="flex items-center justify-between gap-3 border-b border-line py-3 dark:border-line-dark">
+                    <a th:href="@{/meals/{id}(id=${m.meal.id})}" th:text="${m.meal.name}" class="min-w-0 flex-1 truncate">Pasto</a>
+                    <span class="text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{meals.row.summary(${m.items}, ${#numbers.formatDecimal(m.total.kcal, 1, 0)})}">3 cibi · 640 kcal</span>
+                </li>
+            </ul>
+            <div th:replace="~{fragments/core/pagination :: nav(${basePath}, '#meals-results', ${currentPage}, ${totalPages}, ${hasPrevious}, ${hasNext}, ${pageNumbers}, null, ${totalElements}, ${pageSize})}"></div>
+        </th:block>
+    </div>
+
+    <th:block th:replace="~{fragments/core/bottom-sheet :: dialog(titleId='meal-new-title', maxWidth='md:max-w-md', body=~{::#meal-new-body})}">
+        <div id="meal-new-body">
+            <div class="flex items-start justify-between gap-3">
+                <h2 id="meal-new-title" class="m-0" th:text="#{meals.new.title}">Nuovo pasto</h2>
+                <button th:replace="~{fragments/core/button :: dialogCloseIcon(title=#{meals.new.close})}">&times;</button>
+            </div>
+            <form th:action="@{/meals}" method="post" autocomplete="off" class="mt-3">
+                <th:block th:if="${error}"><p th:replace="~{fragments/core/alert :: error(text=${error})}">Errore.</p></th:block>
+                <label for="meal-name" class="mt-0" th:text="#{meals.create.label}">Nome del pasto</label>
+                <th:block th:replace="~{fragments/core/clear-field :: wrap(content=~{::#meal-name}, clearable=true, title=null)}">
+                    <input type="text" id="meal-name" name="name" th:value="${name}" maxlength="120" required>
+                </th:block>
+                <p class="mb-0 mt-1 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{meals.new.help}">I cibi si aggiungono dopo.</p>
+                <th:block th:replace="~{fragments/core/form-actions :: row(body=~{::#meal-new-actions})}">
+                    <th:block id="meal-new-actions">
+                        <button th:replace="~{fragments/core/button :: dialogClose(text=#{meals.new.cancel}, extraClass=null, size=null)}">Annulla</button>
+                        <button th:replace="~{fragments/core/button :: primary(type='submit', text=#{meals.new.submit}, extraClass=null, size=null)}">Crea</button>
+                    </th:block>
+                </th:block>
+            </form>
+        </div>
+    </th:block>
 </div>
 </body>
 </html>

@@ -1,17 +1,23 @@
 package org.dual.resurrection.meal.adapter.in.web;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import com.trenolab.hexa.core.authz.port.in.RequiresPermission;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import com.trenolab.hexa.core.kernel.Paged;
 import com.trenolab.hexa.core.kernel.i18n.Messages;
+import com.trenolab.hexa.core.web.PaginationSupport;
 import org.dual.resurrection.food.domain.Food;
 import org.dual.resurrection.food.domain.FoodPortion;
 import org.dual.resurrection.food.port.in.IFoods;
 import org.dual.resurrection.meal.domain.Meal;
 import org.dual.resurrection.meal.domain.MealRejectedException;
+import org.dual.resurrection.meal.domain.MealSummary;
 import org.dual.resurrection.meal.port.in.IMeals;
 import org.dual.resurrection.shared.adapter.in.web.Decimals;
 import org.springframework.http.HttpStatus;
@@ -24,10 +30,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 
 /**
- * I pasti-scorciatoia: l'elenco con la creazione ({@code /meals}) e il dettaglio con le voci ({@code /meals/{id}}). La composizione di un pasto (una lista di
- * cibi con quantita') non entra in un CRUD generico: e' una pagina propria. Con htmx le modifiche rispondono col solo fragment del dettaglio.
+ * I pasti-scorciatoia: l'elenco con ricerca per nome e paginazione, e la creazione in una dialog ({@code /meals}), e il dettaglio con le voci ({@code /meals/{id}}).
+ * La composizione di un pasto (una lista di cibi con quantita') non entra in un CRUD generico, che non sa collegare una riga a una pagina di dettaglio: l'elenco
+ * e' una pagina propria, con gli stessi componenti del kit. Con htmx le modifiche rispondono col solo fragment del dettaglio.
  */
 @Controller
 @RequiresPermission(permission = "tracker:use")
@@ -36,6 +44,8 @@ public class MealController {
     /** Nel select del cibo, {@code p<id>} e' una porzione con nome; un numero solo e' il cibo a peso. */
     private static final String PORTION_PREFIX = "p";
     private static final BigDecimal PORTIONS_MAX = new BigDecimal("1000");
+    private static final String RESULTS = "meals-results";
+    private static final int PAGE_SIZE = 12;
     private static final String DETAIL_FRAGMENT = "fragments/app/meal-detail :: detail";
 
     private final IMeals meals;
@@ -48,23 +58,57 @@ public class MealController {
         this.messages = messages;
     }
 
+    /** Il filtro e la paginazione rispondono (HX-Target {@code meals-results}) col solo fragment dei risultati; l'indirizzo segue la ricerca. */
     @GetMapping("/meals")
-    public String list(Model model) {
-        model.addAttribute("meals", meals.list());
+    public String list(@RequestParam(name = "q", defaultValue = "") String q, @RequestParam(name = "page", defaultValue = "1") int page, Model model,
+                       @RequestHeader(value = "HX-Target", required = false) String htmxTarget, HttpServletRequest request, HttpServletResponse response) {
+        int currentPage = fill(model, q, page);
+        model.addAttribute("name", "");
         model.addAttribute("error", null);
+        if (RESULTS.equals(htmxTarget)) {
+            response.setHeader("HX-Replace-Url", request.getContextPath() + "/meals?q=" + encode(q.strip()) + (currentPage > 1 ? "&page=" + currentPage : ""));
+            return "app/meals :: results";
+        }
         return "app/meals";
     }
 
+    /** Un rifiuto atteso (nome vuoto o doppio) riapre la dialog con il messaggio e il nome digitato; il nome buono porta al dettaglio, dove si aggiungono i cibi. */
     @PostMapping("/meals")
     public String create(@RequestParam(defaultValue = "") String name, Model model) {
         try {
             Meal meal = meals.create(name);
             return "redirect:/meals/" + meal.getId();
         } catch (MealRejectedException e) {
-            model.addAttribute("meals", meals.list());
+            fill(model, "", 1);
+            model.addAttribute("name", name);
             model.addAttribute("error", messages.get(e.messageKey()));
             return "app/meals";
         }
+    }
+
+    /** Riempie il model dell'elenco e restituisce la pagina effettiva (una pagina oltre l'ultima, dopo una ricerca piu' stretta, ripiega sull'ultima). */
+    private int fill(Model model, String q, int requestedPage) {
+        String query = q.strip();
+        Paged<MealSummary> found = meals.search(query, Math.max(1, requestedPage) - 1, PAGE_SIZE);
+        if (found.isEmpty() && found.totalElements() > 0) {
+            found = meals.search(query, found.totalPages() - 1, PAGE_SIZE);
+        }
+        int currentPage = found.pageIndex() + 1;
+        model.addAttribute("meals", found.content());
+        model.addAttribute("q", query);
+        model.addAttribute("basePath", "/meals" + (query.isEmpty() ? "" : "?q=" + encode(query)));
+        model.addAttribute("currentPage", currentPage);
+        model.addAttribute("totalPages", found.totalPages());
+        model.addAttribute("hasPrevious", found.hasPrevious());
+        model.addAttribute("hasNext", found.hasNext());
+        model.addAttribute("pageNumbers", PaginationSupport.window(currentPage, found.totalPages()));
+        model.addAttribute("totalElements", found.totalElements());
+        model.addAttribute("pageSize", found.pageSize());
+        return currentPage;
+    }
+
+    private static String encode(String text) {
+        return UriUtils.encodeQueryParam(text, StandardCharsets.UTF_8);
     }
 
     @GetMapping("/meals/{id}")
