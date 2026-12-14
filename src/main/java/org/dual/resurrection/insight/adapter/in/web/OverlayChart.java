@@ -1,10 +1,12 @@
 package org.dual.resurrection.insight.adapter.in.web;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
+import org.dual.resurrection.insight.adapter.in.web.ChartSpec.Reference;
 
 /**
  * Il grafico con una serie PRINCIPALE (linea piena, asse sinistro) e, se c'e', una di CONFRONTO (asse destro, altra unita'), come {@link ChartSpec}.
@@ -31,13 +33,66 @@ final class OverlayChart {
         }
     }
 
+    /** Punti minimi con un bilancio perche' la linea di tendenza dica qualcosa (con meno e' solo una copia delle barre). */
+    private static final int MIN_TREND_POINTS = 5;
+
     /**
-     * Il grafico del bilancio: la principale e' il bilancio (linea col segno, asse sinistro che include sempre lo zero: sopra surplus, sotto deficit; i
-     * giorni senza bilancio restano buchi, non si uniscono) e il confronto e' quello di peso e giro vita (apporto a barre, consumo tratteggiato, asse destro).
+     * Il grafico del bilancio: barre divergenti dallo zero (surplus sopra, deficit sotto, in due toni; i bucket senza bilancio non hanno barra, non sono zero),
+     * la tendenza (media mobile centrata di {@code trendRadius} punti per lato, {@code 0} = senza: serve solo con un punto per giorno) e, se c'e', la linea
+     * tratteggiata del bilancio medio del periodo. Un solo asse, che include sempre lo zero: apporto e consumo non si disegnano (stanno nel tooltip di ogni
+     * punto, {@link Point#label()}); di {@link Point} qui conta solo {@code main}.
      */
-    static ChartSpec balance(List<Point> points, Overlay overlay, String label, String overlayLabel, Locale locale, String extraLabel) {
-        return build(points, overlay, overlayLabel, locale, extraLabel, mains -> new ChartSpec.Series("main", label, "line", "left", "brand", mains, false, false),
-                new ChartSpec.Axis(true, 0, "kcal"), "kcal");
+    static ChartSpec balance(List<Point> points, int trendRadius, String surplusLabel, String deficitLabel, String trendLabel, Reference average,
+                             Locale locale) {
+        List<String> labels = new ArrayList<>();
+        List<String> tips = new ArrayList<>();
+        List<BigDecimal> balances = new ArrayList<>();
+        for (Point p : points) {
+            labels.add(p.xLabel());
+            tips.add(p.label());
+            balances.add(p.main());
+        }
+        List<BigDecimal> surplus = new ArrayList<>();
+        List<BigDecimal> deficit = new ArrayList<>();
+        for (BigDecimal b : balances) {
+            surplus.add(b != null && b.signum() >= 0 ? b : null);
+            deficit.add(b != null && b.signum() < 0 ? b : null);
+        }
+        List<ChartSpec.Series> series = new ArrayList<>();
+        addIfAny(series, new ChartSpec.Series("surplus", surplusLabel, "bar", "left", "muted", surplus, false, false));
+        addIfAny(series, new ChartSpec.Series("deficit", deficitLabel, "bar", "left", "brand", deficit, false, false));
+        if (trendRadius > 0 && balances.stream().filter(v -> v != null).count() >= MIN_TREND_POINTS) {
+            // la tendenza prosegue attraverso i giorni senza bilancio: un buco nel diario non deve spezzarla
+            series.add(new ChartSpec.Series("trend", trendLabel, "line", "left", "ink", movingAverage(balances, trendRadius), false, true));
+        }
+        return new ChartSpec(locale.toLanguageTag(), labels, tips, null, series, new ChartSpec.Axis(true, 0, "kcal"), null, average, series.size() > 1);
+    }
+
+    private static void addIfAny(List<ChartSpec.Series> series, ChartSpec.Series candidate) {
+        if (candidate.values().stream().anyMatch(v -> v != null)) {
+            series.add(candidate);
+        }
+    }
+
+    /** Media mobile centrata di {@code radius} punti per lato, solo dove il punto ha il dato (ai bordi la finestra si accorcia); i buchi non si inventano. */
+    static List<BigDecimal> movingAverage(List<BigDecimal> values, int radius) {
+        List<BigDecimal> out = new ArrayList<>();
+        for (int i = 0; i < values.size(); i++) {
+            if (values.get(i) == null) {
+                out.add(null);
+                continue;
+            }
+            BigDecimal sum = BigDecimal.ZERO;
+            int n = 0;
+            for (int j = Math.max(0, i - radius); j <= Math.min(values.size() - 1, i + radius); j++) {
+                if (values.get(j) != null) {
+                    sum = sum.add(values.get(j));
+                    n++;
+                }
+            }
+            out.add(sum.divide(BigDecimal.valueOf(n), 2, RoundingMode.HALF_UP));
+        }
+        return out;
     }
 
     static ChartSpec of(List<Point> points, Overlay overlay, String mainLabel, String overlayLabel, Locale locale) {

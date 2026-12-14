@@ -113,7 +113,7 @@ class HexaChart extends HTMLElement {
       return {
         type: s.type, label: s.label, data: s.values, yAxisID: s.axis === 'right' ? 'right' : 'y',
         order: bar ? 5 : 1, borderColor: brand[s.tone] || brand.brand, backgroundColor: brand[s.tone] || brand.brand,
-        borderWidth: bar ? 0 : 2, borderDash: s.dashed ? [5, 4] : [], borderRadius: bar ? 4 : 0, borderSkipped: 'start',
+        borderWidth: bar ? 0 : 2, borderDash: s.dashed ? [5, 4] : [], borderRadius: bar ? 4 : 0, borderSkipped: 'start', grouped: false,
         pointRadius: (c) => (isolated(s, c.dataIndex) ? 3 : 0), pointHoverRadius: (c) => (isolated(s, c.dataIndex) ? 5 : 0), spanGaps: s.spanGaps, tension: 0, maxBarThickness: 24,
       };
     })];

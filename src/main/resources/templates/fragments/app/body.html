@@ -10,7 +10,7 @@
         </th:block>
     </div>
 
-    <!-- Voci includibili/escludibili ognuna da sola: apporto e consumo, sovrapposti a peso, giro vita e bilancio (che si vedono sempre). -->
+    <!-- Voci includibili/escludibili ognuna da sola: apporto e consumo, sovrapposti a peso e giro vita (il bilancio si vede sempre e li porta nel tooltip). -->
     <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         <th:block th:each="k : ${kcalModes}">
             <a th:replace="~{fragments/core/chip :: filter(href=@{/body(days=${window},metric=${metric},kcal=${kcalLinks.get(k.key)},watch=${watch.param})}, text=${k.label}, selected=${k.selected}, hxTarget='#body')}">Apporto e consumo</a>

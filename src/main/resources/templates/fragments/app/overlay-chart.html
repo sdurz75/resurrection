@@ -13,7 +13,7 @@
     </div>
     <div th:replace="~{fragments/app/chart :: chart(id=${id}, spec=${card.chart}, desc=${card.desc}, list=true)}"></div>
     <p th:if="${card.rightLabel != ''}" class="m-0 text-caption text-ink-muted dark:text-ink-muted-dark" th:text="#{body.axis.note(${card.leftUnit}, ${card.rightLabel})}">Sinistra, destra.</p>
-    <p th:if="${!card.chart.hasData('main')}" class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{body.noMetric}">Nessun dato.</p>
+    <p th:if="${!card.chart.hasData('main') and !card.chart.hasData('surplus') and !card.chart.hasData('deficit')}" class="m-0 text-small text-ink-muted dark:text-ink-muted-dark" th:text="#{body.noMetric}">Nessun dato.</p>
 </div>
 
 </body>

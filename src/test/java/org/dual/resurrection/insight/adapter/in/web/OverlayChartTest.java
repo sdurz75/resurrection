@@ -59,19 +59,51 @@ class OverlayChartTest {
     }
 
     @Test
-    void theBalanceChartCarriesIntakeAndBurnedLikeWeightAndWaist() {
-        List<OverlayChart.Point> points = List.of(new OverlayChart.Point("1/12", new BigDecimal("-200"), new BigDecimal("1900"), "t", new BigDecimal("2100")),
-                new OverlayChart.Point("2/12", null, null, "t", null));
+    void theBalanceChartIsDivergingBarsWithTrendAndAverage() {
+        List<OverlayChart.Point> points = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            points.add(new OverlayChart.Point(i + "/12", i == 3 ? null : new BigDecimal(i % 2 == 0 ? "-300" : "200"), null, "t" + i));
+        }
+        ChartSpec.Reference average = new ChartSpec.Reference(new BigDecimal("-80"), "media -80");
 
-        ChartSpec chart = OverlayChart.balance(points, OverlayChart.Overlay.FLOW, "Bilancio (kcal)", "apporto (kcal)", Locale.ITALY, "consumo (kcal)");
-        ChartSpec alone = OverlayChart.balance(points, OverlayChart.Overlay.NONE, "Bilancio (kcal)", "apporto (kcal)", Locale.ITALY, "consumo (kcal)");
+        ChartSpec chart = OverlayChart.balance(points, 3, "Surplus", "Deficit", "Tendenza", average, Locale.ITALY);
 
-        assertThat(chart.series()).extracting(ChartSpec.Series::id, ChartSpec.Series::type).containsExactly(tuple("main", "line"), tuple("overlay", "bar"),
-                tuple("extra", "line"));
+        assertThat(chart.series()).extracting(ChartSpec.Series::id, ChartSpec.Series::type).containsExactly(tuple("surplus", "bar"), tuple("deficit", "bar"),
+                tuple("trend", "line"));
+        // un bucket senza bilancio non ha barra in nessuna delle due serie (non e' zero) e la tendenza non lo inventa
+        assertThat(chart.series().get(0).values().get(3)).isNull();
+        assertThat(chart.series().get(1).values().get(3)).isNull();
+        assertThat(chart.series().get(2).values().get(3)).isNull();
+        assertThat(chart.series().get(0).values().get(1)).isEqualByComparingTo("200");
+        assertThat(chart.series().get(1).values().get(0)).isEqualByComparingTo("-300");
+        assertThat(chart.series().get(2).spanGaps()).isTrue();
         assertThat(chart.left().zeroBased()).isTrue();
-        assertThat(chart.right()).isNotNull();
-        assertThat(chart.series().get(0).spanGaps()).isFalse();
-        assertThat(alone.series()).extracting(ChartSpec.Series::id).containsExactly("main");
-        assertThat(alone.right()).isNull();
+        assertThat(chart.right()).isNull();
+        assertThat(chart.reference()).isEqualTo(average);
+        assertThat(chart.tips()).hasSize(8);
+    }
+
+    @Test
+    void theBalanceTrendIsSkippedOnWeeklyPointsAndOnFewDays() {
+        List<OverlayChart.Point> few = List.of(new OverlayChart.Point("1/12", new BigDecimal("-100"), null, "t"), new OverlayChart.Point("2/12", null, null, "t"));
+
+        ChartSpec weekly = OverlayChart.balance(few, 0, "Surplus", "Deficit", "Tendenza", null, Locale.ITALY);
+        ChartSpec daily = OverlayChart.balance(few, 3, "Surplus", "Deficit", "Tendenza", null, Locale.ITALY);
+
+        assertThat(weekly.series()).extracting(ChartSpec.Series::id).containsExactly("deficit");
+        assertThat(daily.series()).extracting(ChartSpec.Series::id).containsExactly("deficit");
+        assertThat(daily.reference()).isNull();
+        assertThat(OverlayChart.balance(List.of(new OverlayChart.Point("1/12", null, null, "t")), 3, "S", "D", "T", null, Locale.ITALY).hasData("deficit"))
+                .isFalse();
+    }
+
+    @Test
+    void theMovingAverageIsCenteredShrinksAtTheEdgesAndKeepsHoles() {
+        List<BigDecimal> avg = OverlayChart.movingAverage(java.util.Arrays.asList(new BigDecimal("10"), new BigDecimal("20"), null, new BigDecimal("40")), 1);
+
+        assertThat(avg.get(0)).isEqualByComparingTo("15");
+        assertThat(avg.get(1)).isEqualByComparingTo("15");
+        assertThat(avg.get(2)).isNull();
+        assertThat(avg.get(3)).isEqualByComparingTo("40");
     }
 }

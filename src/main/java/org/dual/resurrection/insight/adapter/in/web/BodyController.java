@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.function.Function;
 import com.trenolab.hexa.core.authz.port.in.RequiresPermission;
 import com.trenolab.hexa.core.kernel.i18n.Messages;
+import org.dual.resurrection.health.domain.CalibrationParams;
 import org.dual.resurrection.health.domain.EnergyBalance;
 import org.dual.resurrection.health.domain.WatchCalibration;
 import org.dual.resurrection.health.domain.HealthDay;
@@ -28,7 +29,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * Il corpo nel tempo ({@code /body}): peso, giro vita e bilancio calorico con apporto (barre tenui) e consumo (tratteggio) sovrapposti sull'asse destro, e a parte le
+ * Il corpo nel tempo ({@code /body}): peso, giro vita e bilancio calorico con apporto (barre tenui) e consumo (tratteggio) sovrapposti sull'asse destro (il bilancio, a barre dallo zero, no), e a parte le
  * metriche cardio-respiratorie (una alla volta, scelta coi chip) con il peso a confronto. Finestre di 30, 90 o 182 giorni; oltre 90 giorni i punti sono
  * medie di settimana (altrimenti l'apporto giornaliero e' solo rumore). Dati sanitari: nessun valore finisce nei log, negli eventi o nella chat.
  */
@@ -42,6 +43,8 @@ public class BodyController {
     private static final int SMOOTH_ABOVE = 30;
     /** Giorni per lato della media mobile del consumo (2 = media di 5 giorni): meno aggressiva della settimana intera dei 182 giorni. */
     private static final int SMOOTH_RADIUS = 2;
+    /** Giorni per lato della tendenza del bilancio (3 = media di 7 giorni, una settimana intera: il bilancio di un giorno dipende dal giorno della settimana). */
+    private static final int BALANCE_TREND_RADIUS = 3;
 
     private final IHealth health;
     private final IIntakeAnalysis analysis;
@@ -141,7 +144,7 @@ public class BodyController {
         for (BodyMetric m : List.of(BodyMetric.WEIGHT, BodyMetric.WAIST)) {
             body.add(card(m, from, today, bucket, healthDays, eaten, burned, burnedTip, flow, flowAxis, locale));
         }
-        body.add(balanceCard(energy, from, today, bucket, eaten, burned, burnedTip, flow, flowAxis, locale));
+        body.add(balanceCard(energy, from, today, bucket, intake::get, locale));
         Function<LocalDate, BigDecimal> weight = d -> healthDays.get(d) == null ? null : healthDays.get(d).getWeightKg();
         Card cardioCard = card(cardio, from, today, bucket, healthDays, weight, null, null, OverlayChart.Overlay.LINE, "body.axis.weight", locale);
 
@@ -256,20 +259,38 @@ public class BodyController {
     }
 
     /**
-     * Il bilancio apporto - consumo (medio per bucket): linea sopra (surplus) e sotto (deficit) lo zero, vuota dove manca l'apporto o il consumo che conta; con
-     * lo stesso confronto di peso e giro vita (apporto a barre, consumo tratteggiato, asse destro).
+     * Il bilancio apporto - consumo (medio per bucket): barre divergenti dallo zero (surplus sopra, deficit sotto), con la tendenza a 7 giorni dove il punto e'
+     * il giorno e la linea del bilancio medio. Apporto e consumo non si disegnano (stanno nel tooltip, sugli stessi giorni del bilancio, cosi' la differenza
+     * torna) e non dipendono dai chip: quelli valgono per peso e giro vita.
      */
-    private Card balanceCard(EnergyBalance energy, LocalDate from, LocalDate to, int bucket, Function<LocalDate, BigDecimal> overlay,
-                             Function<LocalDate, BigDecimal> extra, String extraTip, OverlayChart.Overlay kind, String axisKey, Locale locale) {
+    private Card balanceCard(EnergyBalance energy, LocalDate from, LocalDate to, int bucket, Function<LocalDate, BigDecimal> intake, Locale locale) {
         Function<LocalDate, BigDecimal> balance = energy.balance()::get;
-        Function<LocalDate, BigDecimal> ov = kind == OverlayChart.Overlay.NONE ? d -> null : overlay;
-        List<OverlayChart.Point> points = points(from, to, bucket, balance, ov, extra, extraTip, "kcal", kind, true, locale);
+        Function<LocalDate, BigDecimal> eaten = d -> balance.apply(d) == null ? null : intake.apply(d);
+        Function<LocalDate, BigDecimal> burned = d -> balance.apply(d) == null ? null : energy.expenditure().get(d);
+        List<OverlayChart.Point> points = points(from, to, bucket, balance, eaten, burned, messages.get("body.tip.burned"), "kcal", OverlayChart.Overlay.FLOW, true, locale);
+        BigDecimal average = energy.averageBalance();
+        ChartSpec.Reference averageLine = average == null ? null : new ChartSpec.Reference(average, messages.get("body.balance.avg", signed(average, locale)));
         String title = messages.get("body.balance.title") + " (kcal)";
-        ChartSpec chart = OverlayChart.balance(points, kind, title, messages.get(axisKey), locale, messages.get("body.axis.burned"));
-        String rightLabel = chart.hasAxis("right") ? messages.get(axisKey) : "";
-        String summary = energy.averageBalance() == null ? ""
-                : messages.get("body.balance.summary", (energy.averageBalance().signum() > 0 ? "+" : "") + Numbers.kcal(energy.averageBalance(), locale), energy.balanceDays());
-        return new Card(title, "kcal", rightLabel, summary, chart, title + (summary.isEmpty() ? "" : ": " + summary));
+        int trendRadius = bucket == 1 ? BALANCE_TREND_RADIUS : 0;
+        ChartSpec chart = OverlayChart.balance(points, trendRadius, messages.get("body.balance.surplus"), messages.get("body.balance.deficit"),
+                messages.get("body.balance.trend", 2 * BALANCE_TREND_RADIUS + 1), averageLine, locale);
+        String summary = "";
+        if (average != null) {
+            BigDecimal total = average.multiply(BigDecimal.valueOf(energy.balanceDays()));
+            BigDecimal kg = total.divide(BigDecimal.valueOf(CalibrationParams.DEFAULTS.kcalPerKg()), 1, RoundingMode.HALF_UP);
+            summary = messages.get("body.balance.summary", signed(average, locale), energy.balanceDays(), signed(total, locale), signedKg(kg, locale));
+        }
+        return new Card(title, "kcal", "", summary, chart, title + (summary.isEmpty() ? "" : ": " + summary));
+    }
+
+    private static String signed(BigDecimal kcal, Locale locale) {
+        String n = Numbers.kcal(kcal, locale);
+        return kcal.setScale(0, RoundingMode.HALF_UP).signum() > 0 ? "+" + n : n;
+    }
+
+    private static String signedKg(BigDecimal kg, Locale locale) {
+        String n = Numbers.grams(kg, locale);
+        return kg.signum() > 0 ? "+" + n : n;
     }
 
     /** I bucket dal piu' vecchio: l'ultimo finisce a {@code to}; il valore e' la media dei giorni che hanno il dato. */
