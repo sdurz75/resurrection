@@ -1,7 +1,6 @@
 package org.dual.resurrection.assistant.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -136,19 +135,6 @@ class ProposalFlowTest {
     }
 
     @Test
-    void theTodayPageListsThePendingProposals() throws Exception {
-        plate();
-        proposals.propose(ProposalKind.FOOD, "Farro perlato", null,
-                List.of(new ProposalLine("Farro perlato", null, FoodUnit.G, null, n("335", "15", "67", "2.5", "0.4"), FoodSource.WEB, "https://example.org/farro")));
-
-        String fragment = mockMvc.perform(get("/today/proposals").header("HX-Request", "true")).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString();
-
-        assertThat(fragment).contains("Da confermare", "Pasta al pomodoro", "2 componenti stimati", "404", "Farro perlato", "Nuovo cibo per l&#39;elenco",
-                "hx-trigger=\"tracker-changed from:body, refresh-list from:body\"");
-    }
-
-    @Test
     void aPortionAndAMealProposalAreAppliedOnceAndNeverLogAnything() throws Exception {
         var food = foods.save(new org.dual.resurrection.food.domain.FoodDraft(null, "Farro", FoodUnit.G, n("335", "15", "67", "2.5", "0.4"), FoodSource.MANUAL, null));
         ProposalView portion = proposals.propose(ProposalKind.PORTION, "Farro: 1 tazza", null, List.of(new ProposalLine("Farro", food.getId(), FoodUnit.G, null,
@@ -166,7 +152,6 @@ class ProposalFlowTest {
         assertThat(foods.portions(food.getId())).singleElement().satisfies(p -> assertThat(p.getLabel()).isEqualTo("1 tazza"));
         assertThat(meals.list()).singleElement().satisfies(m -> assertThat(m.meal().getName()).isEqualTo("Farro e basta"));
         assertThat(intake.day(intake.today())).isEmpty();
-        mockMvc.perform(get("/today/proposals").header("HX-Request", "true")).andExpect(status().isOk());
     }
 
     @Test

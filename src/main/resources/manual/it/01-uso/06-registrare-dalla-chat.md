@@ -28,7 +28,7 @@ Le stesse correzioni le puoi fare dalla pagina **Oggi**.
 - **Una porzione**: «una fetta di pane è 30 g». La chat te la **propone** per quel cibo e, quando premi **Conferma**, la salva tra le sue porzioni (se ne esiste già una con lo stesso nome, ne aggiorna il peso). Da quel momento puoi dire «2 fette».
 - **Un pasto**: «salva questo come la mia colazione». La chat propone un pasto con i cibi che hai già registrato (con le loro quantità); alla conferma lo trovi in **Pasti** e basta dire «la solita colazione». Se esiste già un pasto con quel nome non viene proposto nulla. Non si possono salvare le voci stimate da una foto, perché non sono nella tua anagrafica.
 
-Come per le altre proposte, nulla viene salvato finché non premi **Conferma**, e quelle non decise restano in **Da confermare** nella pagina **Oggi**. Porzioni e pasti si possono sempre rivedere e modificare da **Cibi** e **Pasti**. La chat non ricorda altro tra una conversazione e l'altra: quello che conta sta nell'anagrafica, nei pasti, nelle porzioni e negli obiettivi.
+Come per le altre proposte, nulla viene salvato finché non premi **Conferma**. Una proposta di pasto da foto finisce nel giorno e nell'ora in cui l'hai inviata, anche se la confermi più tardi. Porzioni e pasti si possono sempre rivedere e modificare da **Cibi** e **Pasti**. La chat non ricorda altro tra una conversazione e l'altra: quello che conta sta nell'anagrafica, nei pasti, nelle porzioni e negli obiettivi.
 
 ## Foto
 
@@ -40,7 +40,3 @@ Con la graffetta o la fotocamera puoi allegare una foto al messaggio:
 Se la chat ti fa una domanda prima di leggere l'etichetta, rispondi pure a parole: ritrova da sola l'ultima foto che hai mandato nella conversazione, non serve allegarla di nuovo.
 
 Le foto devono essere JPEG o PNG. Per allegare foto serve il permesso «Allegare immagini ai messaggi della chat», che l'amministratore assegna al ruolo in **Ruoli**.
-
-## Da confermare
-
-Le proposte che non hai ancora confermato restano nella pagina **Oggi**, nel riquadro **Da confermare**, anche se chiudi la chat. Una proposta di pasto da foto finisce nel giorno e nell'ora in cui l'hai inviata, anche se la confermi più tardi.

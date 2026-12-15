@@ -6,7 +6,7 @@
 </head>
 <body>
 <!--
-  Oggi: mobile-first, in due schede scelte dal server (?tab=). «Registra» (di partenza, e' la cosa che si fa piu' spesso): proposte, inserimento rapido,
+  Oggi: mobile-first, in due schede scelte dal server (?tab=). «Registra» (di partenza, e' la cosa che si fa piu' spesso): inserimento rapido,
   pasti-scorciatoia e una riga di sintesi del giorno. «Riepilogo»: totali e elenco del giorno. Il fragment `fragments/app/today :: day` e' il bersaglio di
   htmx in entrambe (completo o sintetico secondo `tab`); il riquadro «Da controllare» del core sta sotto le schede.
 -->
@@ -27,9 +27,6 @@
     </th:block>
 
     <th:block th:if="${tab == 'registra'}">
-    <!-- Le proposte da confermare (chat, foto, suggerimenti): caricate a parte, si ricaricano con l'evento tracker-changed. -->
-    <div id="today-proposals" th:hx-get="@{/today/proposals}" hx-trigger="load, refresh-list from:body" hx-swap="outerHTML"></div>
-
     <th:block th:replace="~{fragments/core/card :: section(title=#{today.add.title}, body=~{::#today-add-body}, href=null, linkText=null)}">
         <div id="today-add-body">
             <p th:if="${#lists.isEmpty(foodChoices)}" class="m-0 text-ink-muted dark:text-ink-muted-dark">

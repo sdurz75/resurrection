@@ -44,7 +44,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * La pagina «Oggi» ({@code /}), in due schede scelte dal server con {@code ?tab=}: {@code registra} (di partenza: proposte, inserimento rapido di un
+ * La pagina «Oggi» ({@code /}), in due schede scelte dal server con {@code ?tab=}: {@code registra} (di partenza: inserimento rapido di un
  * cibo, pasti-scorciatoia) e {@code riepilogo} (totali del giorno ed elenco dei consumi). Stessa URL, due risposte distinte da {@code HX-Request}: con
  * htmx i POST rispondono col solo fragment del giorno, senza un redirect alla pagina intera. Il fragment del giorno e' completo (riepilogo) o, con
  * {@code tab=registra}, una riga di sintesi che da' riscontro a chi sta registrando.
