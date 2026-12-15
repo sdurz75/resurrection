@@ -715,8 +715,8 @@ public class TrackerChatToolkit implements IChatToolkit {
     // ---------------------------------------------------------------- proposte (valori nuovi: si confermano con un bottone)
 
     @Tool(description = "Propose a NEW food for the user's list with its values per 100 g (or 100 ml for liquids), e.g. found on the web (give the page as "
-            + "sourceUrl) or typed by the user. Nothing is saved until the user presses Confirm under your reply. With logQuantity the food is also logged "
-            + "on confirmation. Copy the values exactly as found; never compute them yourself. If the user says the food is to be logged "
+            + "sourceUrl) or typed by the user. Nothing is saved until the user presses Confirm under your reply. Without logQuantity the food only joins the list: do NOT log it when "
+            + "the user just asks to add or create it. Pass logQuantity only when the user says they ATE it. Copy the values exactly as found; never compute them yourself. If the user says the food is to be logged "
             + "only by portion, never by weight, set portionOnly AND give portionLabel and portionAmount; if you do not know them, ask the user first.")
     public String proposeFood(@ToolParam(description = "Food name, e.g. 'Greek yogurt 2% (Brand)'") String name,
                               @ToolParam(description = "'g' for solids, 'ml' for liquids") String unit,
@@ -727,7 +727,7 @@ public class TrackerChatToolkit implements IChatToolkit {
                               @ToolParam(description = "saturated fat g per 100 g/ml") Double saturatedFat,
                               @ToolParam(description = "dietary fibre g per 100 g/ml, only if the source gives it; never guess", required = false) Double fiber,
                               @ToolParam(description = "The web page the values come from", required = false) String sourceUrl,
-                              @ToolParam(description = "Also log this quantity (g/ml) on confirmation", required = false) Double logQuantity,
+                              @ToolParam(description = "Also log this quantity (g/ml) on confirmation, ONLY if the user said they ate it; omit when they just add the food", required = false) Double logQuantity,
                               @ToolParam(description = "'today', 'yesterday' or YYYY-MM-DD; empty = today", required = false) String day,
                               @ToolParam(description = "When: now, morning, lunch, afternoon or evening (no exact time needed; today also a later part), or HH:mm; empty = now", required = false) String time,
                               @ToolParam(description = "true = portion-only food: not offered among the by-weight choices; needs portionLabel and portionAmount", required = false) Boolean portionOnly,
@@ -778,7 +778,7 @@ public class TrackerChatToolkit implements IChatToolkit {
             + "button). Use it when the photo shows a nutrition facts table. The app reads and converts the values; you only pass the product name if the user "
             + "said it. Paid: call once per photo.")
     public String readNutritionLabel(@ToolParam(description = "Product name if the user said it", required = false) String productName,
-                                     @ToolParam(description = "Also log this quantity (g/ml) on confirmation", required = false) Double logQuantity,
+                                     @ToolParam(description = "Also log this quantity (g/ml) on confirmation, ONLY if the user said they ate it; omit when they just add the food", required = false) Double logQuantity,
                                      @ToolParam(description = "true = portion-only food: not offered among the by-weight choices; needs portionLabel", required = false) Boolean portionOnly,
                                      @ToolParam(description = "The portion's name when portionOnly, e.g. '1 bar'; ask the user if unknown", required = false) String portionLabel,
                                      @ToolParam(description = "The portion's size in g/ml when portionOnly; omit to use the portion printed on the label", required = false) Double portionAmount,
